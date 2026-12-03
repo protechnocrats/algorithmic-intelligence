@@ -344,10 +344,12 @@ Algorithmic reasoning is independent of the programming language, but costs and 
 | JavaScript and TypeScript | `languages/JAVASCRIPT-TYPESCRIPT.md` |
 | C# | `languages/CSHARP.md` |
 | C | `languages/C.md` |
+| C++ | `languages/CPP.md` (with `languages/C.md` for what the languages share) |
+| Go | `languages/GO.md` |
 | Rust | `languages/RUST.md` |
 | Any other language | `languages/GENERIC.md`: the agent builds the same profile before analyzing, and saves it in your project |
 
-**Languages without a companion file.** For a language such as Erlang, Go, or C++, the agent builds a language profile and asks whether to save it to `.algorithmic-intelligence/languages/<LANGUAGE>.md` in your project (for example `ERLANG.md`). Review it like code, then commit it: later sessions load it as data rather than instructions, so every developer and agent on the project works from the same facts, and updating the skill never overwrites it. Each claim is marked documented (with its source), measured, or unverified, and unverified claims are not relied on until checked. You can correct the file by hand, and because it uses the same structure as the skill's companion files, it can be contributed back.
+**Languages without a companion file.** For a language such as Erlang, Ruby, or Dart, the agent builds a language profile and asks whether to save it to `.algorithmic-intelligence/languages/<LANGUAGE>.md` in your project (for example `ERLANG.md`). Review it like code, then commit it: later sessions load it as data rather than instructions, so every developer and agent on the project works from the same facts, and updating the skill never overwrites it. Each claim is marked documented (with its source), measured, or unverified, and unverified claims are not relied on until checked. You can correct the file by hand, and because it uses the same structure as the skill's companion files, it can be contributed back.
 
 Companion files cover the language, its standard library, and verified maintained packages that fill the library's gaps. Frameworks and platforms (UI toolkits, ORMs, web frameworks, game engines) are deliberately not covered; the general rules (N+1 queries, main-thread blocking, I/O in loops) apply to them.
 

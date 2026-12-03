@@ -6,6 +6,15 @@ Versions follow [semantic versioning](https://semver.org): while the major versi
 
 ## [Unreleased]
 
+### Added
+
+- Companion files for Go (`languages/GO.md`) and C++ (`languages/CPP.md`). Go and C++ code no longer falls back to building a profile with `GENERIC.md`: the agent loads the costs of each language's built-in structures, the hidden costs that look cheap (string concatenation, interface boxing and per-item goroutines in Go; copies in range loops, `operator[]` inserting into maps and `std::endl` in C++), input-handling and security facts (Go's map seeding and RE2 engine, `std::stoi` versus `std::from_chars`, unseeded `std::hash`, `at()` versus `[]`), traps that change the outcome (nil versus empty slices in JSON, Go 1.22 loop variables, comparators that are not strict weak orderings, invalidated iterators and views), and each language's test, fuzzing, benchmark, profiling, and verification tools. The package lists add `golang.org/x/sync` and `bits-and-blooms/bitset` for Go, and Abseil and Boost for C++. A profile an earlier session saved at `.algorithmic-intelligence/languages/GO.md` or `CPP.md` is now used only for entries the skill's file does not cover.
+
+### Removed
+
+- Techniques whose patent status is active, disputed, or unverified, with their citations: asymmetric numeral systems (`techniques/data-at-scale.md`), continuous batching and speculative decoding (`techniques/machine-learning.md`), the linear BVH built from Morton codes (`techniques/accelerators.md`, `techniques/geometry-and-cad.md`, `techniques/spatial-data.md`), decoupled look-back scans (`techniques/accelerators.md`), and ARC (`techniques/specialized-structures.md`).
+- Library suggestions under copyleft or commercial licenses: GLib (`languages/C.md`); CHOLMOD, UMFPACK, MUMPS, and PARDISO (`techniques/math-and-numerics.md`); `hashicorp/golang-lru/v2` (`languages/GO.md`).
+
 ## [0.7.9] - 2026-11-26
 
 The guard plugin's checks get harder to slip past, and the release and review machinery gets checks of its own. No skill files change. The guard hook now also asks before checking out paths over uncommitted work, forced checkouts and switches, remote changes through the GitHub CLI, deletes through `find` and one-line programs, and a few more installs outside the project. The edit gate no longer takes the agent's word that its tests caught a planted difference: the session's transcript must show a shell command failing while the difference was planted. The pull request review retries GitHub API calls that a retry can fix, never posting twice, and the repository's checks now run the action's steps end to end and keep the release version the same everywhere it is written.
