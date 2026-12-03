@@ -1,6 +1,6 @@
 # C
 
-Record the C standard (`-std=c99`, `c11`, `c17`, `c23`), the compiler and version (GCC, Clang, MSVC), the target, and the optimization flags; builtins and headers below depend on them. C++ projects build a `CPP.md` profile with `GENERIC.md` and also use this file for the subset the languages share (undefined behavior, flags, sanitizers, number parsing, shifts); it does not cover the C++ standard library.
+Record the C standard (`-std=c99`, `c11`, `c17`, `c23`), the compiler and version (GCC, Clang, MSVC), the target, and the optimization flags; builtins and headers below depend on them. C++ code loads [CPP.md](CPP.md), which covers the C++ language and standard library, and also uses this file for the subset the languages share (undefined behavior, flags, sanitizers, number parsing, shifts).
 
 **Contents:** Built-in structures · Hidden costs · Bit manipulation · C-specific traps · Testing and benchmarking
 
@@ -15,7 +15,7 @@ Record the C standard (`-std=c99`, `c11`, `c17`, `c23`), the compiler and versio
 | Strings | `<string.h>` | `strlen` is O(n); `strcat` is O(destination + source) | Null-terminated; length is not stored |
 | Memory moves | `memmove`, `memcpy`, `memset` | O(n), highly optimized | `memcpy` requires non-overlapping regions |
 
-**Not in the standard library: hash maps, hash sets, balanced trees, heaps, queues, deques, bitsets, tries.** First use what the project already has (its own containers, or GLib, APR, klib, uthash, stb_ds if a direct dependency). Otherwise follow "When the best technique is not available" in `ALGORITHM-ARSENAL.md`: write a small in-project implementation with its own tests (growable array, open-addressing hash table, see "Hash table design" in `techniques/specialized-structures.md`, binary heap, ring buffer, bitset over `uint64_t`). It needs no permission, so the work does not wait on a choice. The libraries named above are this file's list: when one the project does not declare yet would beat the in-project version, propose it beside that version with what it buys, since a new one, including a copied single-header one, is a dependency and needs permission to be added (rule 7). Consider no other library unless the developer names it.
+**Not in the standard library: hash maps, hash sets, balanced trees, heaps, queues, deques, bitsets, tries.** First use what the project already has (its own containers, or APR, klib, uthash, stb_ds if a direct dependency). Otherwise follow "When the best technique is not available" in `ALGORITHM-ARSENAL.md`: write a small in-project implementation with its own tests (growable array, open-addressing hash table, see "Hash table design" in `techniques/specialized-structures.md`, binary heap, ring buffer, bitset over `uint64_t`). It needs no permission, so the work does not wait on a choice. The libraries named above are this file's list: when one the project does not declare yet would beat the in-project version, propose it beside that version with what it buys, since a new one, including a copied single-header one, is a dependency and needs permission to be added (rule 7). Consider no other library unless the developer names it.
 
 ## Hidden costs
 

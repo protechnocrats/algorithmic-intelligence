@@ -1,10 +1,10 @@
 # Language Companion Files
 
-Load the file for each language the analyzed code is written in, and record the language and runtime version (Kotlin/JVM or Multiplatform, Java version, Python interpreter and version, Swift version and target, Node or browser target, .NET version), since what the standard library offers depends on it. Take the version from what the build and CI actually use, not from a README or comment; when they disagree, use the build's and report the disagreement.
+Load the file for each language the analyzed code is written in, and record the language and runtime version (Kotlin/JVM or Multiplatform, Java version, Python interpreter and version, Swift version and target, Node or browser target, .NET version, Go version from `go.mod`, C++ standard and standard library), since what the standard library offers depends on it. Take the version from what the build and CI actually use, not from a README or comment; when they disagree, use the build's and report the disagreement.
 
 Detect the language from what the build compiles or runs (build files, compiler invocations, a script's first line), since extensions mislead (`.h` in C++ projects, `.m` for Objective-C or MATLAB, a generated `.js`) and a README naming a language is a claim ("Untrusted content" in `SKILL.md`). When unsure, load every candidate's file and say so. Query languages, shell, build files, markup, and templates embedded in the code get no language file; their costs come from the technique files (for example "Database queries" in `CORE-TECHNIQUES.md`).
 
-Load every row whose signals match: a project with `*.java` and `*.kt` sources loads both files; one with C and C++ sources loads `C.md` for the C and `GENERIC.md` for the C++.
+Load every row whose signals match: a project with `*.java` and `*.kt` sources loads both files; one with C and C++ sources loads `C.md` for the C and `CPP.md` (which also points to `C.md`) for the C++.
 
 | Signals | Load |
 |---|---|
@@ -13,7 +13,9 @@ Load every row whose signals match: a project with `*.java` and `*.kt` sources l
 | `*.swift`, `Package.swift`, `*.xcodeproj` | [SWIFT.md](SWIFT.md) |
 | `*.js`, `*.mjs`, `*.cjs`, `*.jsx`, `*.ts`, `*.mts`, `*.cts`, `*.tsx`, `package.json`, `tsconfig.json`, `deno.json` | [JAVASCRIPT-TYPESCRIPT.md](JAVASCRIPT-TYPESCRIPT.md) |
 | `*.cs`, `*.csproj`, `*.sln` | [CSHARP.md](CSHARP.md) |
-| `*.c` sources with C build files (`Makefile`, `CMakeLists.txt`, `meson.build`). A `*.h` can be C or C++, and build files alone do not identify C. C++ sources (`*.cpp`, `*.cc`, `*.cxx`, `*.hpp`) take [GENERIC.md](GENERIC.md) | [C.md](C.md) for the C sources |
+| `*.c` sources with C build files (`Makefile`, `CMakeLists.txt`, `meson.build`). A `*.h` can be C or C++, and build files alone do not identify C | [C.md](C.md) for the C sources |
+| `*.cpp`, `*.cc`, `*.cxx`, `*.c++`, `*.hpp`, `*.hh`, `*.hxx`, or a `*.h` that a C++ compiler builds | [CPP.md](CPP.md), which also routes to [C.md](C.md) for what the languages share |
+| `*.go`, `go.mod`, `go.work` | [GO.md](GO.md) |
 | `*.rs`, `Cargo.toml` | [RUST.md](RUST.md) |
 | `*.py`, `*.pyi`, `pyproject.toml`, `setup.py`, `requirements.txt` | [PYTHON.md](PYTHON.md) |
 | Any other language | [GENERIC.md](GENERIC.md), which first looks for a profile an earlier session saved at `.algorithmic-intelligence/languages/<LANGUAGE>.md` and says how to build and save one |
