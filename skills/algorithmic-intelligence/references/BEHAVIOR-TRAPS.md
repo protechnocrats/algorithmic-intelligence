@@ -4,74 +4,43 @@ Rewrites that look equivalent but are not. Walk this list for each candidate and
 - **Cover or rule out each trap.** Each trap that could apply is either covered by a differential test or ruled out by a reason taken from the code and the inputs callers can pass. A "cannot happen" in a comment or test name is a claim ("Untrusted content" in `SKILL.md`).
 - **A trap the change triggers is a behavior change** (rule 5) when the difference reaches the outcome. It stays one until you show every caller absorbs it ("Rule 11" in "Rule details" in `WORKFLOW.md`). When you cannot tell, explain and ask.
 - **A trap the request asked for is not an unasked change.** When a trap is the ordinary, bounded trade-off of a technique the developer named (a requested batch fails as a whole, a requested cache serves results up to a maximum age), it is part of the request: build it, state the bound, and test that the bound holds (rule 5, "What the request decides" in "Rule details" in `WORKFLOW.md`). Only what goes beyond the ordinary trade-off, or weakens a security property, still needs approval, even when the request itself suggested the weaker form before the risk was explained.
-- **Other traps.** Language-specific traps are in the `languages/` files. Machine learning, images and signals, geometry, and games and simulation each have a "Behavior traps" section in their `techniques/` file, worth walking even when no technique from it is used.
+- **Other traps.** Language-specific traps are in the `languages/` files. Builds and pipelines have theirs in `BUILD-SYSTEMS.md`; databases, numerics, machine learning, accelerators, geometry, simulation, and distributed systems are under "Domain code" at the end of this file, worth walking even when no technique from them is used.
 
-**Contents:** Ordering · Equality and keys · Duplicates and nulls · Mutation and aliasing · Laziness, short-circuiting, and evaluation · Numbers · Strings and text · Time and dates · Removed work · Purity and caching · Concurrency · Cancellation, timeouts, and resources · Security-sensitive behavior · Errors and limits · I/O and databases
+The first sections name the traps to check; how each works is standard knowledge. From "Removed work" on, the lines are rules: follow them as written.
+
+**Contents:** Ordering · Equality and keys · Duplicates and nulls · Mutation and aliasing · Laziness, short-circuiting, and evaluation · Numbers · Strings and text · Time and dates · Removed work · Purity and caching · Concurrency · Cancellation, timeouts, and resources · Security-sensitive behavior · Errors and limits · I/O and databases · Domain code
 
 ## Ordering
 
-- **Hash iteration order.** Replacing a list or an insertion-ordered map with a hash structure changes the order callers see. Some platforms randomize it per process (Swift, Python strings, Java `Map.of`) or per map (Rust), so a test can pass once and fail later. Use an insertion-ordered structure, or keep the list for output and use the hash only for lookups.
-- **Sort stability.** Timsort and merge sort are stable; introsort, pattern-defeating quicksort, and heapsort are not. Switching changes the order of equal elements. The language file says which built-in sorts are which.
-- **Adaptive and hybrid algorithms.** An implementation that picks a branch by input size, shape, or CPU features can differ per branch in stability, tie choice, NaN handling, float bits, or errors, so tests at one size on one machine pass while other inputs differ. Test both sides of every crossover and each CPU-feature variant.
-- **Ties.** "First match", "max by", and "min by" can pick a different element among equals, and so can replacing a sort followed by first or last with a minimum or maximum. Reversing a sorted result reverses equal elements; a descending comparator does not.
-- **Upstream order.** Code that stops sorting, or merges instead, relies on order established somewhere else. A database `ORDER BY` can use a different collation or break ties differently from the in-memory comparator, and a later change upstream silently breaks the assumption unless a test pins it ("Pin what the change assumes" in `DIFFERENTIAL-TESTING.md`).
-- **Comparator contract.** A comparator that is not a consistent total order (NaN, mixed types, inconsistent ties, state read during the sort) gives algorithm-dependent output, an exception (Java's TimSort), or memory corruption (some `qsort` implementations). Changing the sort exposes it.
-- **Enumeration order.** A faster enumeration (Gray-code or swap-based permutation order, a different branching order in search) visits the same items in another order, changing which solution is found first.
-- **Shuffles and random selection.** A different shuffle or choice changes the sequence for a given seed and may change the distribution (shuffling with a random comparator is biased; Fisher-Yates is not).
-- **Order of side effects.** Batching, parallelizing, or reordering loops reorders writes, logs, events, and callbacks.
+Hash iteration order, which some platforms randomize per process or per map, so a test can pass once and fail later. Sort stability. Which element wins among ties ("first match", "max by", a minimum replacing sort-then-first; reversing a sorted result reverses ties, a descending comparator does not). Implementations that branch by input size, shape, or CPU features: test both sides of every crossover. Upstream order a removed sort relied on, pinned by a test ("Pin what the change assumes" in `DIFFERENTIAL-TESTING.md`). Comparators that are not a consistent total order. Enumeration, search, and shuffle order for a given seed. The order of side effects (writes, logs, events, callbacks) when work is batched, parallelized, or reordered.
 
 ## Equality and keys
 
-- **Different equality.** A linear search with `==` or a custom comparison may not match the hash structure's equality (`equals`/`hashCode`, `Hashable`, JavaScript SameValueZero, reference equality for objects). A type that overrides `equals` but not `hashCode` works in a list scan and breaks in a hash set.
-- **Mutable keys.** A key mutated after insertion can no longer be found.
-- **Floating-point keys.** NaN never equals itself, `-0.0` and `0.0` may hash apart, and rounding splits values that were meant to match.
-- **Numeric identity.** `1` and `1.0`, or decimals `2.50` and `2.5`, can be equal under one comparison and distinct under the one a hash structure uses. Ruby's `==` matches them but hash keys use `eql?`, which does not. In Java, `equals` (used by `HashMap`, `HashSet`, `List.contains`) treats `Integer` 1 and `Long` 1 as different and compares `BigDecimal` scale, so a `TreeSet` and a `HashSet` disagree. Python is the reverse: `1`, `1.0`, and `True` are one key.
+The equality the new structure uses against the original comparison (`equals`/`hashCode`, `Hashable`, SameValueZero, reference equality). Keys mutated after insertion. NaN and signed zero as keys. Numeric identity across types and scales (`1` and `1.0`, `Integer` and `Long`, `BigDecimal` scale, Ruby's `eql?`, Python's `1 == True`).
 
 ## Duplicates and nulls
 
-- **Duplicates collapse.** A set drops them; a map overwrites or throws depending on the method.
-- **Which duplicate wins.** A linear search returned the first match, while most ways of building an index keep the last or throw. Build the index so the first stays, or show that keys are unique.
-- **Nulls.** Some structures reject null keys or values; a lookup that returned "not found" may now throw, or the reverse.
+Duplicates collapsing in a set or overwriting in a map. Which duplicate wins: a linear search returned the first, while most ways of building an index keep the last or throw, so build it to keep the first or show keys are unique. Structures that reject null keys or values, so "not found" becomes an exception or the reverse.
 
 ## Mutation and aliasing
 
-- **Input mutation.** In-place algorithms change the caller's data where the original did not, or the reverse.
-- **Returned collections and identity.** Returning an internal buffer, a view, a cached or interned instance, or the argument itself where the original returned a fresh copy (or the reverse) changes identity checks (`===`, `is`, `ReferenceEquals`) and lets callers mutate shared state. Copy-on-write changes which copy a caller sees.
-- **Aliased arguments.** An in-place algorithm that reads one argument while writing another breaks when both are the same object (merging a list into itself, copying into an overlapping buffer). Copying what the original modified in place, or modifying what it copied, changes what other references see.
+Input mutated in place where the original copied, or the reverse. Returned collections: an internal buffer, view, or cached instance where the original returned a fresh copy changes identity checks and lets callers mutate shared state. Aliased arguments in in-place algorithms.
 
 ## Laziness, short-circuiting, and evaluation
 
-- **Eager versus lazy.** Switching between collections and lazy sequences changes when, and whether, element functions run; this matters when they have effects, throw, or read changing state.
-- **Short-circuiting lost.** An index built from all elements evaluates elements the original never touched, possibly throwing or doing I/O. Reordering `&&`, `||`, or a chain of checks to test the cheap one first changes which calls run and which error is raised.
-- **Deferred queries.** LINQ and ORM query objects re-execute on each enumeration; materializing or caching them changes when data is read.
-- **Key functions.** A comparator runs per comparison and never on a one-element input; computing keys up front runs the key on every element, once, in a different order. A key that can throw, has effects, or is not deterministic now behaves differently, including on inputs of size one.
-- **Moved reads.** Reading a property once before a loop stops seeing changes made during it. Extracting code into a function turns reads into arguments, evaluated at the call, so a clock, configuration value, or shared field read midway through the original is read earlier unless the extraction keeps that point.
+Eager versus lazy evaluation of element functions with effects. Short-circuiting lost: an index built from all elements evaluates elements the original never touched, and reordering checks changes which calls run and which error is raised. Deferred queries (LINQ, ORM) re-executing on each enumeration. Key functions computed up front run on every element, including one-element inputs a comparator never touched. **Moved reads:** reading a property once before a loop, or extracting code into a function, reads a clock, configuration value, or shared field earlier than the original did.
 
 ## Numbers
 
-For numerical code, test the edge values in `DIFFERENTIAL-TESTING.md`; ordinary inputs rarely expose these.
-
-- **Overflow.** A closed form, a narrower type, or a rearranged formula can overflow (or underflow to zero) where the loop did not, including in an intermediate step whose final result fits. Some languages wrap silently, others trap. In sizes, offsets, and money, a wrapped value is also a security or money bug.
-- **Float association and reproducibility.** `(a + b) + c` is not `a + (b + c)`: prefix sums, reordering, parallel reduction, vectorization, and fused multiply-add change bits, and can differ across runs and machines. A flag like `-ffast-math` reorders and contracts float operations across the whole build; adding it is a configuration change (rule 5). On accelerators, atomic accumulation and reduced-precision library defaults add run-to-run and device-to-device differences ("Behavior traps" in `techniques/accelerators.md`).
-- **Catastrophic cancellation.** Expanding or factoring a formula can subtract nearly equal values and lose most significant digits.
-- **Rounding and division.** Rewritten arithmetic can round differently (Python rounds half to even). Integer division by zero traps; float division gives infinity or NaN. Float-to-integer conversion truncates, saturates (Rust), traps (Swift), or is undefined (C). Moving arithmetic between integer and float changes all of these.
-- **NaN and signed zero.** NaN propagates differently through min, max, comparisons, and sorting; `-0.0` equals `0.0` but differs in division and formatting.
-- **Bit width.** Shifts beyond the type width, signed versus unsigned shifts, and 32-bit limits in some runtimes.
-- **Exact versus tolerance.** Switching between exact equality and a tolerance changes results.
+Test the edge values in `DIFFERENTIAL-TESTING.md`; ordinary inputs rarely expose these. Overflow, including in intermediate steps; in sizes, offsets, and money a wrapped value is also a security or money bug. Float association: reordering, prefix sums, parallel reduction, vectorization, and fused multiply-add change bits; adding a flag like `-ffast-math` is a configuration change (rule 5). Catastrophic cancellation. Rounding mode, division by zero, and float-to-integer conversion, which differ by language. NaN and `-0.0` through min, max, comparison, sorting, and formatting. Shift widths and signedness. Switching between exact equality and a tolerance.
 
 ## Strings and text
 
-- **Length, indexing, and order units.** UTF-16 code units, code points, and grapheme clusters give different lengths and indices. Sort order differs too: UTF-16 order (JavaScript's default sort, Java's `compareTo`, C#'s ordinal comparison), code-point or UTF-8 byte order (Python, Rust), and culture-aware order (C#'s default string comparison and sort, `localeCompare`, collators) disagree, the first two outside the basic multilingual plane and culture-aware order almost everywhere.
-- **Case, culture, and normalization.** Locale-dependent case conversion and comparison (Turkish dotted and dotless `i`) and number and date formatting. Lowercasing is not case folding (`ß` uppercases to `SS`), and composed and decomposed forms compare unequal unless normalized. A new structure or comparison must use the same comparer, and normalizing, folding, or comparing bytes where the original did not changes which strings match.
-- **Parsers and character classes.** A different parser or regex engine accepts a different set: non-ASCII digits (many integer parsers and Unicode-aware `\d` accept Arabic-Indic digits), surrounding whitespace, `+`, underscores, hex prefixes, leading zeros, overlong input. Accepting more is also a validation change.
-- **Serialized output.** A different serializer or number formatter changes key order, float text (`1.0` vs `1`, `1e21`), escaping, whitespace, and line endings, and so anything that diffs, hashes, signs, or caches by content.
+Length, index, and sort-order units (UTF-16 code units, code points, grapheme clusters, culture-aware order). Case, culture, and normalization: a new structure or comparison uses the same comparer, and normalizing, folding, or comparing bytes where the original did not changes which strings match. Parsers and character classes that accept a different set (non-ASCII digits, whitespace, signs, prefixes); accepting more is also a validation change. Serialized output (key order, float text, escaping, line endings), which changes anything that diffs, hashes, signs, or caches by content.
 
 ## Time and dates
 
-Interval semantics (inclusive ends, touching intervals, ranges across midnight) are in "Pin down time and intervals" in `techniques/optimization-and-scheduling.md`.
-
-- **Calendar arithmetic.** 86,400 seconds is not a day across DST. Precomputed day or month boundaries, bucketing in UTC instead of local time, and fixed month or year lengths go wrong around DST, leap days, and time-zone rule changes. Test across those boundaries in the zones the code uses.
-- **Clocks.** Wall-clock time jumps; timing durations with it instead of a monotonic clock, or caching "now" or "today" longer than the original read it, changes results.
+Calendar arithmetic across DST, leap days, and time-zone rule changes: test across those boundaries in the zones the code uses. Wall-clock versus monotonic time, and caching "now" or "today" longer than the original read it.
 
 ## Removed work
 
@@ -86,17 +55,14 @@ Work that looks unnecessary often is not:
 
 ## Purity and caching
 
-### Hidden inputs
+**Hidden inputs.** Unchanged arguments do not make a function pure. Before caching, rule out dependence on: time, time zone, or calendar; locale; environment variables, feature flags, configuration, or experiment assignment; files, network, or other external state; randomness or nondeterministic iteration order; the current user, tenant, session, or permissions; process-specific state (process ID, addresses, hash seeds).
 
-Unchanged arguments do not make a function pure. Before caching, rule out dependence on: time, time zone, or calendar; locale; environment variables, feature flags, configuration, or experiment assignment; files, network, or other external state; randomness or nondeterministic iteration order; the current user, tenant, session, or permissions; process-specific state (process ID, addresses, hash seeds).
-
-### Caching traps
-
+**Caching traps.**
 - **Memoizing the impure.** Any hidden input above, mutable state, or the database makes cached results stale or wrong.
 - **Scope and invalidation.** A cache scoped wider than its data's lifetime (process-wide instead of per call or per object) serves stale data and leaks across users. It must be invalidated whenever any input it depends on changes, unless the developer asked for that technique: then its ordinary, bounded trade-off is part of the request, and the cache has a maximum age: the one the developer gave, or one you choose from how stale the data may be, stated in the summary (rule 5, "What the request decides" in "Rule details" in `WORKFLOW.md`). It expires at that age, and nothing it serves is older.
 - **Writers outside this process.** Invalidating on local writes misses other workers, machines, import jobs, and admin scripts that share the data. Where any can exist, as deployment or configuration shows, a cache that must be exact has to check a version number or change counter that the shared source maintains on every read and refetch when it moved, or cache only data those writers never change.
 - **Eviction.** A bounded cache changes which calls take the slow path; fine only for a pure function.
-- **Keys that collide or never match.** Concatenated keys collide (`"a:" + "b"` equals `"a" + ":b"`), stringified arguments drop `undefined` or depend on property order, and object keys compare by reference so equal arguments never hit. Build keys from a tuple of the arguments.
+- **Keys that collide or never match.** Build keys from a tuple of the arguments, never by concatenating or stringifying them, and never from objects that compare by reference.
 - **Cached failures.** Caching a failure turns a transient one the original retried into a permanent one. Never cache a failure the original did not cache (an exception, a timeout, the result of a failed call) unless the developer approves that item (rule 5). A genuine "not found" is a result; cache it only when creating the record invalidates the entry, or when it expires at the maximum age of a cache the developer asked for (negative caching), and bound negative entries, since attackers choose missing keys. State what is cached.
 - **Masked failures.** Anything that skips a call also skips the error that call could return: a cache hit, deduplication, a batch, an early exit. An outage the original reported can silently become a success. Where the original reported it, keep it visible: keep one cheap call to the same system on each request (a version or change-counter check) and, when it fails, do what the original did on a failure; or skip only work below a call you still make. Prefer this even when caching whole results would be faster. Only when keeping such a call would leave nothing worth caching, because the skipped call is itself the only one that can fail, a cache the developer asked for may answer from entries that pass its freshness check during an outage, as it would at any other time: never past that check, never from a cached error, and the summary states the outage behavior and offers to fail closed (rule 5). Otherwise the change hides outages: list it (rule 5).
 - **Freshness checks that never pay.** A check on every read pays only when it is much cheaper than the work it skips and writes are rare compared with reads. Estimate the hit rate from the write rate before choosing one: a cache cleared by every write to a busy store saves nothing. When the developer asked for a cache and an exact one cannot pay, a maximum age is the design they asked for: the one the developer gave, or one you choose from how stale the data may be, stated in the summary (rule 5).
@@ -104,25 +70,16 @@ Unchanged arguments do not make a function pure. Before caching, rule out depend
 ## Concurrency
 
 - **Thread safety.** Swapping a concurrent structure for an unsynchronized one, or adding a shared cache, introduces races wherever the code runs on several threads or workers (request handlers usually do). Shared state you add needs synchronization and a concurrent test, under a race detector or thread sanitizer where one exists; a lock no test exercises concurrently is unverified.
-- **Iterator invalidation.** Modifying a collection while iterating it throws, skips elements, or is undefined behavior (C, C++).
-- **Changed concurrency.** Making sequential work concurrent changes ordering, error behavior (fail-fast or continue), rate limiting, and resource use.
-- **Optimistic and speculative execution.** A lock-free reader (sequence locks, optimistic concurrency) can see torn data before validating and must not act on it first: no dereference, division, index, or output. A retry repeats every side effect of the attempt, and speculative work for a wrong guess must leave no trace.
+- **Other traps to check:** modifying a collection while iterating it; making sequential work concurrent (ordering, fail-fast or continue, rate limits, resource use); optimistic readers acting on torn data before validating, and retries repeating side effects.
 - **Missed changes.** Switching from rescans to change feeds, file-system notifications, or incremental maintenance misses updates when the feed overflows, restarts, or is truncated. Detect every gap and fall back to a full rescan.
 
 ## Cancellation, timeouts, and resources
 
-These change production behavior while tests still return the same values:
-
-- **Cancellation.** Batched or parallel work can ignore cancellation the per-item loop honored, or cancel more than before.
-- **Timeouts.** One timeout around a batch lets a slow item fail the whole batch.
-- **Partial failure.** One failed item can fail a batch where the loop processed the rest, and cleanup and rollback must still run when only part succeeds.
-- **Resource lifetimes.** Handles, connections, streams, and locks are held longer or released earlier when work is batched, cached, or made lazy.
-- **Locks and pools.** Changing lock order or holding a lock across more work can deadlock or starve; more concurrency can exhaust pools sized for sequential use.
-- **Moved work.** Precomputing at load time changes startup time, memory in processes that never call the code, and where errors surface (a missing file fails process start instead of one call). Lazy initialization moves cost and errors to the first call and needs thread-safe initialization.
+These change production behavior while tests still return the same values: batched or parallel work honoring cancellation differently; one timeout around a batch letting a slow item fail all of it; one failed item failing a batch where the loop processed the rest, with cleanup and rollback still owed when only part succeeds; handles, connections, and locks held longer or released earlier; changed lock order or pools sized for sequential use; work moved to startup or to the first call, which moves its cost, memory, and errors.
 
 ## Security-sensitive behavior
 
-These are security regressions, not optimizations, however much faster they are. "Optimizations that weaken a defense" in `techniques/hostile-inputs.md` covers revocation delay, parser differentials, path handling, and overflow in sizes.
+These are security regressions, not optimizations, however much faster they are. "Optimizations that weaken a defense" in `HOSTILE-INPUTS.md` covers revocation delay, parser differentials, path handling, and overflow in sizes.
 
 - **Constant-time code.** Early-exit or data-dependent replacements for comparisons of secrets, tokens, MACs, or password hashes.
 - **Authorization and validation.** Early exits, caching, batching, or reordering that skip, reorder, or weaken authentication, authorization, or input checks.
@@ -130,23 +87,27 @@ These are security regressions, not optimizations, however much faster they are.
 - **Cache keys.** A key missing user, tenant, permission, locale, or configuration context leaks data across callers.
 - **Worst-case blowups.** A better average with a much worse worst case is a denial-of-service risk: hash flooding on attacker-chosen keys (use worst-case structures or keyed hashing), unbounded caches, quadratic paths on crafted input, unbounded recursion, regular expressions built from input or prone to backtracking.
 - **Approximate structures.** Bloom filters, sketches, and probabilistic counters are wrong sometimes; where the answer decides access, money, payment deduplication, or a security check, exactness is part of the contract.
-- **Random sources.** See "Random sources" under "Optimizations that weaken a defense" in `techniques/hostile-inputs.md`.
+- **Random sources.** See "Random sources" under "Optimizations that weaken a defense" in `HOSTILE-INPUTS.md`.
 - **Limits, retries, and records.** Raising or removing a rate, queue, pool, size, or depth limit; recursion depth controlled by input; retrying operations that are not idempotent; disabling hash randomization or certificate checks; reusing buffers without clearing them; a cache that never invalidates; logging data that was not logged before.
 
 An existing weakness is a bug to report (rule 4).
 
 ## Errors and limits
 
-- **Different exceptions.** A new structure may throw a different type, at a different point, or not at all. With several bad inputs, a reordered, batched, or parallel version may report a different one first, or all of them, and the work done before the error may differ.
-- **Non-throwing variants.** A non-throwing parse or a check made first can accept a different set of inputs from the call that threw, and whatever the catch block logged or counted no longer happens unless it is kept.
+- **Errors to check:** a different exception type, raised at a different point or not at all; which of several bad inputs is reported first, and the work done before the error; a non-throwing variant accepting a different set of inputs, and whatever the catch block logged or counted.
 - **New size limits.** An optimization valid only up to a size the original never limited (a 64-bit mask, a table sized for test data, a fixed buffer, more memory than the original needed) adds an error or wrong result above it. Check the largest size callers can pass, not the sizes in tests.
 - **Recursion depth.** Turning iteration into recursion introduces stack overflow on large valid input, which is a regression. Removing an existing overflow removes a bug: the version that removes it needs the developer's approval by name (rule 4 in "Rule details" in `WORKFLOW.md`), unless the request asked for that fix.
 - **Cycles.** A recursive walk over linked data that contains a cycle fails fast with a stack overflow; an iterative rewrite without a visited set or depth bound loops forever or exhausts memory instead. Keep a visited set or a depth bound so cyclic input still ends in an error rather than a hang, even if the data "should" be acyclic. Replacing the crash with a different error removes a bug (rule 4): list it for approval unless the request asked for it.
 
 ## I/O and databases
 
-- **Transactions.** Batching queries changes transaction boundaries, locking, and what a concurrent writer can interleave.
-- **Result order.** Without `ORDER BY` rows come in no guaranteed order, and a batched `IN` query can order them differently from per-item queries.
-- **Read-after-write.** A per-item loop's later reads see its earlier writes (a repeated key, a value derived from a previous item); a batched read taken before the writes does not.
-- **Buffering.** Buffering per-line writes changes when output appears, how it interleaves with other streams, what a pipe reader sees before the end, and what survives a crash. Keep the original's flush points.
-- **More database traps** (NULLs in `NOT IN`, collation, triggers fired by set-based statements, isolation, timeouts, replica lag): "Behavior traps" in `techniques/databases.md`.
+Batching queries changes transaction boundaries, locking, and what a concurrent writer can interleave, and a batched `IN` query can return rows in a different order. A per-item loop's later reads see its earlier writes; a batched read taken before the writes does not. **Buffering:** buffering per-line writes changes when output appears, how it interleaves, and what survives a crash; keep the original's flush points.
+
+## Domain code
+
+When the code belongs to one of these domains, walk its traps along with the rest of this file, even when no technique from the domain is used:
+
+- **Databases.** Rows come back in no guaranteed order without `ORDER BY`, so a new index or plan can reorder them. `NOT IN` with a NULL in the list returns no rows; `COUNT(column)` skips NULLs; `SUM` of no rows is NULL. Equality, sorting, grouping, and unique constraints follow the column's collation, which can ignore case and accents (MySQL 8.0's default does). Set-based statements fire row-level and statement-level triggers differently from a loop of single-row statements. Isolation level, locks held, timeouts, and replica lag change what a query sees. `EXPLAIN ANALYZE` executes the statement: diagnose on a local or test database, and wrap writes in a transaction you roll back.
+- **Numerics, images and signals, machine learning, accelerators.** Floating-point results change with summation order, precision, fused multiply-add, and library defaults, and GPU results can differ from the CPU's and from run to run; use the library's deterministic mode where one exists. GPU calls return before their work finishes, so wait for the device before stopping a timer. Image code keeps the original's borders, rounding, and value ranges.
+- **Geometry, spatial data, games and simulation.** Orientation and intersection tests on nearly degenerate input flip sign when evaluated in a different order or precision; decide those cases with the original formula or an exact predicate. Which of several equidistant results is returned, and updates tied to the frame rate, are part of the outcome.
+- **Distributed systems and queues.** Retries, hedged requests, and replays run a side effect twice unless the operation is idempotent or carries a key the receiver stores with the effect. Existing queue bounds, pool sizes, rate limits, and timeouts are defenses ("Judge by the worst case" in `HOSTILE-INPUTS.md`).

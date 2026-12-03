@@ -10,18 +10,11 @@ Record the Go version from the `go` line in `go.mod` (and any `toolchain` line),
 |---|---|---|---|
 | Slice | `[]T`, `append`, `make([]T, 0, n)` | index O(1), `append` amortized O(1), `s[i:j]` O(1) | A slice expression is a view sharing the backing array, so writes through it reach the original, and it keeps the whole array alive. The growth factor is implementation behavior |
 | Slice functions (1.21+) | `slices.Insert`, `slices.Delete` | O(n) | `slices.Delete` zeroes the vacated tail elements (1.22+) |
-| | `slices.Contains`, `slices.Index` | O(n) | |
-| | `slices.Sort`, `slices.SortFunc` | O(n log n) | Not stable |
-| | `slices.SortStableFunc` | O(n log n) comparisons | Stable |
 | | `slices.BinarySearch`, `slices.BinarySearchFunc` | O(log n) | Returns the earliest position among equal elements, and whether it was found |
 | | `slices.Compact` | O(n) | Removes consecutive duplicates only |
-| Older sort API | `sort.Slice`, `sort.Sort`, `sort.SliceStable`, `sort.Search` | O(n log n); `sort.Search` O(log n) | `sort.Slice` and `sort.Sort` are not stable. `sort.Search` returns the smallest index where its predicate is true |
 | Map | `map[K]V` | O(1) expected | Iteration order is unspecified, and the runtime varies it on purpose from one loop to the next. Not safe for concurrent writes: an unsynchronized concurrent write can stop the process with a fatal error that `recover` cannot catch |
-| Set | `map[K]struct{}` | O(1) expected | There is no set type |
 | Map functions | `maps.Keys`, `maps.Values` (1.23+), `clear` (1.21+) | O(n) to consume | `maps.Keys` returns an iterator (`iter.Seq`), not a slice; `golang.org/x/exp/maps.Keys` returned a slice. `slices.Sorted(maps.Keys(m))` gives sorted keys |
 | Priority queue | `container/heap` over a type implementing `heap.Interface` | `Init` O(n), `Push`/`Pop`/`Fix`/`Remove` O(log n) | Min-heap by `Less`. `Fix` after changing an element's priority supports decrease-key when the element tracks its index. `Push` and `Pop` pass values as `any`, which can allocate per call |
-| Linked list | `container/list` | O(1) insert and remove at a known element | A pointer chase per element; rarely right |
-| String building | `strings.Builder`, `bytes.Buffer` | amortized O(1) per byte | `Grow(n)` when the size is known |
 | Interning | `unique.Make` (1.23+) | Handle comparison O(1) | Canonical values for repeated strings or keys |
 | Concurrent map | `sync.Map` | O(1) expected | Documented for two cases (keys written once and read many times, or goroutines working on disjoint keys); otherwise a `map` behind a `sync.Mutex` is usually as fast |
 | Lazy initialization | `sync.Once`, `sync.OnceValue` (1.21+) | One-time initialization | |
@@ -30,7 +23,7 @@ Not in the standard library: ordered maps and sorted sets, deques, bitsets (beyo
 
 ### Packages
 
-These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only packages to consider, whether or not `go.mod` declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `ALGORITHM-ARSENAL.md`).
+These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only packages to consider, whether or not `go.mod` declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `WORKFLOW.md`).
 
 | Package | Provides | Watch for |
 |---|---|---|
@@ -41,25 +34,16 @@ These are dependencies (rule 7). Besides what the project declares and what the 
 
 | Pattern | Cost | Fix |
 |---|---|---|
-| `s += piece` on a string in a loop | Copies the whole string each time: O(n²) | `strings.Builder` |
 | `append` without capacity when the size is known | Repeated growth and copying | `make([]T, 0, n)`; cap a size that comes from input (and see "nil and empty slices" below) |
-| `slices.Contains` or a linear search inside a loop | O(n·m) | A map built once (ordering trap) |
-| `s = append([]T{x}, s...)` or `slices.Insert(s, 0, x)` as a queue | O(n) per operation | A ring buffer, or append at the end and read from a head index |
 | `[]rune(s)` or `utf8.RuneCountInString(s)` in a loop | O(n) each call | Convert or count once; `len(s)` is bytes |
 | `[]byte(s)` and `string(b)` conversions | Copy, usually with an allocation (the compiler skips some, such as `m[string(b)]` lookups: implementation behavior) | Keep data in one form; `strings`/`bytes` functions take either |
 | A small subslice or substring of a large one kept long-term | Keeps the whole backing array alive | `slices.Clone`, `strings.Clone` (1.20+), or `copy` into a new slice |
-| `for _, v := range xs` over large structs | Copies each element | `for i := range xs` and use `&xs[i]` (writes then reach the slice: check the contract) |
-| `fmt.Sprintf`, `fmt.Sprint` in hot loops | Reflection and allocation | `strconv.AppendInt`, `strconv.Itoa`, or appending to a reused `[]byte` |
-| `regexp.MustCompile` inside a function | Recompiles on every call | A package-level variable |
 | Values converted to an interface (`any`, `heap.Interface`, `sort.Interface`, `fmt` arguments) | Usually a heap allocation per conversion, and calls that cannot be inlined | Generic functions (`slices.SortFunc`) or concrete types |
 | `encoding/json` into `map[string]any` or `interface{}` | Reflection and an allocation per value | Decode into structs; stream with `json.Decoder` |
 | `defer` inside a loop | Every deferred call waits for the function to return, holding its resources | Move the loop body into a function |
-| A goroutine per item with no limit | Memory for each goroutine's stack, scheduler load, and unbounded fan-out to other systems | A fixed worker pool, or `errgroup.SetLimit` |
-| A channel send per tiny item | Synchronization on every operation | Send batches |
 | `fmt.Println` or writes to `os.Stdout` or a file in a loop | A system call per write (`*os.File` is unbuffered) | `bufio.Writer` with `Flush` (a behavior change for interactive output or on crash: "Buffering" in `BEHAVIOR-TRAPS.md`) |
 | Small reads from a file or connection | A system call per read | `bufio.Reader` or `bufio.Scanner` (whose default token limit is 64 KiB: a longer line fails with `ErrTooLong`, so keep or raise the original's limit deliberately) |
 | `time.After` in a loop that usually exits another way | Each timer stays alive until it fires, unless the main module's `go` line is 1.23 or later | One `time.Timer` reset per iteration |
-| Map with a large struct or long string key | Hashes and compares the whole key on every lookup | A smaller key or an ID |
 | A map that grew large and then had most entries deleted | Memory is not returned (maps do not shrink) | Copy the live entries into a new map |
 
 ### Input handling and security
@@ -74,14 +58,8 @@ These are dependencies (rule 7). Besides what the project declares and what the 
 
 ## Bit manipulation
 
-| Operation | Go |
-|---|---|
-| And, or, xor, and-not, shifts | `&`, `\|`, `^`, `&^`, `<<`, `>>` (arithmetic for signed, logical for unsigned); unary `^x` is bitwise not |
-| Popcount, trailing / leading zeros | `math/bits`: `OnesCount64`, `TrailingZeros64`, `LeadingZeros64`, `Len64` |
-| Rotation, reversal | `bits.RotateLeft64` (a negative count rotates right), `bits.Reverse64`, `bits.ReverseBytes64` |
-| Wide arithmetic | `bits.Add64`, `bits.Sub64`, `bits.Mul64`, `bits.Div64` (carry, borrow, 128-bit product) |
-
-`TrailingZeros64(0)` and `LeadingZeros64(0)` return 64, unlike the C builtins. Shifting by at least the width is defined (0, or all sign bits for a negative signed value); a negative shift count panics at run time. Integer overflow wraps silently in every integer type.
+- `math/bits`: `OnesCount64`, `TrailingZeros64`, `LeadingZeros64`, `Len64`; `RotateLeft64` (a negative count rotates right); `Add64`, `Sub64`, `Mul64`, `Div64` for carry, borrow, and 128-bit products.
+- `TrailingZeros64(0)` and `LeadingZeros64(0)` return 64, unlike the C builtins. Shifting by at least the width is defined (0, or all sign bits for a negative signed value); a negative shift count panics at run time. Integer overflow wraps silently in every integer type.
 
 ## Go-specific traps
 
@@ -93,7 +71,6 @@ These are dependencies (rule 7). Besides what the project declares and what the 
 - **Interfaces holding nil pointers are not nil.** A function returning a typed nil pointer as an `error` returns a non-nil error.
 - **Floating-point keys.** A NaN key can be inserted repeatedly and never found; `-0.0` and `0.0` are the same key.
 - **Panics in goroutines** stop the whole process; a `recover` in the goroutine that started them does not catch them. Moving work into goroutines changes which panics a caller could recover, and the order of side effects and errors.
-- **Integer division** truncates toward zero, and `%` takes the sign of the dividend; a power-of-two mask is not the same as `%` for negative values.
 - **`time.Time` comparison.** `==` compares the monotonic clock reading and location too; use `Equal`. Caching a `time.Time` changes what `time.Since` measures.
 - **`sync.Pool` objects can be dropped at any garbage collection,** and a reused object keeps its old contents until reset. A pool is a cache whose entries disappear, never a place to keep state.
 - **Escape analysis and inlining are compiler behavior.** `go build -gcflags=-m` shows what escapes to the heap and what is inlined, for this compiler version only; measure instead of relying on it.

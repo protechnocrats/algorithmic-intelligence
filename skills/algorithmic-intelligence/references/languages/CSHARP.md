@@ -8,25 +8,17 @@ Record the target framework and runtime: several APIs below name the .NET versio
 
 | Structure | API | Key costs | Notes |
 |---|---|---|---|
-| Dynamic array | `List<T>` | index O(1), `Add` amortized O(1), `Insert(0, x)`/`RemoveAt(0)` O(n), `Contains`/`IndexOf`/`Remove(item)` O(n) | `BinarySearch` on sorted data, as on arrays |
-| Hash map / set | `Dictionary<K,V>`, `HashSet<T>` | O(1) average | Enumeration order unspecified |
-| Sorted map | `SortedDictionary<K,V>` | O(log n) | Red-black tree. No floor, ceiling, range, `Min`, or `Max` of its own: use `SortedSet<T>` for those |
+| Sorted map | `SortedDictionary<K,V>` | O(log n) | Red-black tree. No floor, ceiling, range, `Min`, or `Max` of its own: use `SortedSet<T>` (`GetViewBetween`, `Min`, `Max`) for those |
 | Sorted list | `SortedList<K,V>` | O(log n) lookup, O(n) insert and remove | Array-backed; for mostly-read data |
-| Sorted set | `SortedSet<T>` | O(log n); `GetViewBetween`, `Min`, `Max` | |
-| Queue / stack | `Queue<T>`, `Stack<T>` | O(1) amortized | |
-| Linked list | `LinkedList<T>` | O(1) insert/remove at a node; O(n) search | |
 | Priority queue | `PriorityQueue<TElement, TPriority>` (.NET 6+) | O(log n) | No in-place priority update; re-prioritize by lazy deletion. `Remove` (.NET 9+) is a linear scan, and which of several equal elements it removes is not deterministic. Equal priorities not FIFO |
-| Bitset | `BitArray` | O(1) per bit, O(n/32) bulk | |
 | Read-optimized | `FrozenDictionary`, `FrozenSet` (.NET 8+) | Faster lookups, slower creation | Built once, read many times |
 | Immutable | `ImmutableArray<T>`, `ImmutableList<T>`, `ImmutableDictionary` | `ImmutableList` index is O(log n) (a tree); `ImmutableArray` is O(1) | |
-| Concurrent | `ConcurrentDictionary`, `ConcurrentQueue`, `Channel<T>` | O(1) average | Keep thread-safety when replacing |
-| Low-allocation | `Span<T>`, `Memory<T>`, `ArrayPool<T>`, `stackalloc`, `StringBuilder` | Avoid copies and allocations | See traps |
 
 Not in the base library: deque, interval tree, trie, multimap, bounded LRU cache, sorted multiset.
 
 ### Packages
 
-These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only packages to consider, whether or not the module's manifest declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `ALGORITHM-ARSENAL.md`).
+These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only packages to consider, whether or not the module's manifest declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `WORKFLOW.md`).
 
 | Package | Provides | Watch for |
 |---|---|---|
@@ -41,19 +33,10 @@ These are dependencies (rule 7). Besides what the project declares and what the 
 | Pattern | Cost | Fix |
 |---|---|---|
 | Enumerating one `IEnumerable<T>` query more than once | Re-runs the query each time (possibly a database query) | Materialize once with `ToList()` |
-| `.Count()` on an `IEnumerable<T>` that is not an `ICollection` | O(n) | `.Count` on collections; `Any()` for emptiness |
-| `ElementAt(i)` in a loop over an `IEnumerable` | O(n²) | Materialize |
-| `list.Contains(x)` inside `Where`; `First(x => x.Id == id)` in a loop | O(n·m) | `HashSet<T>` or `ToDictionary` once (throws on duplicate keys) |
-| `OrderBy` inside a loop | O(n log n) per iteration | Sort once |
 | `list.Sort((a, b) => Parse(a).CompareTo(Parse(b)))` | `Parse` runs inside every comparison | Compute keys first, then `Array.Sort(keys, items)`. LINQ `OrderBy` computes each key once before sorting (dotnet/runtime behavior, not documented), but it is stable where `List.Sort` is not, so moving between them changes ties |
-| `list.GetRange(1, n)` in recursion | Copies each call: O(n²) | Pass indices, or `Span<T>.Slice` |
 | A `record` with many members as a `Dictionary` key | Its `GetHashCode` combines every member | A small ID or a narrower key type |
-| `Remove(item)` or `RemoveAt(0)` in a loop | O(n²) | `RemoveAll(predicate)`, `Queue<T>`, or a new list |
-| `string +=` in a loop | O(n²) | `StringBuilder`, `string.Join` |
 | `new Regex(...)` in hot code | Recompiles | `static readonly Regex` or `[GeneratedRegex]` (.NET 7+) |
 | `ContainsKey` then indexer | Two lookups | `TryGetValue`; `CollectionsMarshal.GetValueRefOrAddDefault` (.NET 6+) |
-| `ArrayList`, `Hashtable` with value types | Boxing | Generic collections |
-| Exceptions as control flow in hot loops | Very expensive throws | `TryParse`/`TryGetValue` |
 | A `struct` key without `IEquatable<T>` and `GetHashCode` | Default `ValueType.Equals` boxes and uses reflection, and default `ValueType.GetHashCode` may hash only the first field, so keys that differ elsewhere share one hash and lookups degrade toward O(n) | Implement both, or use a `record struct` |
 
 ### Input handling and security
@@ -66,15 +49,9 @@ These are dependencies (rule 7). Besides what the project declares and what the 
 
 ## Bit manipulation
 
-| Operation | C# |
-|---|---|
-| And, or, xor, not, shifts | `&`, `\|`, `^`, `~`, `<<`, `>>`, `>>>` (C# 11+, unsigned) |
-| Popcount | `BitOperations.PopCount` (.NET Core 3.0+), `int.PopCount` (.NET 7+) |
-| Trailing / leading zeros | `BitOperations.TrailingZeroCount`, `LeadingZeroCount` |
-| Power of two | `BitOperations.IsPow2` (.NET 6+) |
-| Flags | `[Flags] enum Permissions : long`; `HasFlag` is fast on modern .NET |
-
-Shift counts are masked to 5 bits for `int` and 6 bits for `long`.
+- Popcount: `BitOperations.PopCount` (.NET Core 3.0+), `int.PopCount` (.NET 7+). Zero counts: `BitOperations.TrailingZeroCount`, `LeadingZeroCount`. Power of two: `BitOperations.IsPow2` (.NET 6+).
+- `>>>` (unsigned shift) needs C# 11+. Shift counts are masked to 5 bits for `int` and 6 bits for `long`.
+- `[Flags]` enums: `HasFlag` is fast on modern .NET.
 
 ## C#-specific traps
 
@@ -83,10 +60,8 @@ Shift counts are masked to 5 bits for `int` and 6 bits for `long`.
 - **Duplicates:** `Add` and `ToDictionary` throw on a duplicate key; `dict[k] = v` overwrites; a `First()` search returned the first match.
 - **Deferred execution:** materializing a query earlier or later changes what data it sees and when exceptions surface.
 - **Comparers:** keep the original's (`StringComparer.OrdinalIgnoreCase`, culture comparers).
-- **Struct copies:** mutating a struct from a list indexer or property mutates a copy.
 - **Overflow:** arithmetic wraps silently unless `CheckForOverflowUnderflow` or `checked` is used, but `Enumerable.Sum` and `Average` on integers are checked and throw `OverflowException`; replacing one with a loop, or the reverse, changes overflow behavior.
 - **`ArrayPool` and `stackalloc`.** A rented array can be longer than requested and keeps old contents unless returned with `clearArray: true`: use only the requested length, and clear sensitive data. `stackalloc` sized from input overflows the stack uncatchably: cap it and fall back to the heap.
-- **Nullability:** `Dictionary` rejects `null` keys; nullable annotations are compile-time only.
 
 ## Testing and benchmarking
 
