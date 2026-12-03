@@ -22,14 +22,14 @@ An optional plugin adds guard hooks for Claude Code and Grok Build that ask you 
 ```bash
 # 1. Install the latest release into the project you want to optimize
 cd path/to/your-project
-npx skills@<pinned version> add https://github.com/protechnocrats/algorithmic-intelligence/tree/0.7.9/skills \
+npx skills@<pinned version> add https://github.com/protechnocrats/algorithmic-intelligence/tree/0.8.0/skills \
   --skill algorithmic-intelligence
 
 # 2. Start your coding agent in that project and ask:
 #    "find time complexity problems in this project"
 ```
 
-Replace `<pinned version>` with the Skills CLI version you have reviewed (`npm view skills version` shows the latest), and `0.7.9` with the release you want (see [Releases](https://github.com/protechnocrats/algorithmic-intelligence/releases)). The skill's files are instructions your agent follows, so install a tagged release whose notes you have read, not whatever the development branch holds today (see "Installation" and "Safety").
+Replace `<pinned version>` with the Skills CLI version you have reviewed (`npm view skills version` shows the latest), and `0.8.0` with the release you want (see [Releases](https://github.com/protechnocrats/algorithmic-intelligence/releases)). The skill's files are instructions your agent follows, so install a tagged release whose notes you have read, not whatever the development branch holds today (see "Installation" and "Safety").
 
 The agent returns a ranked report and changes no source code until you approve specific items. In report mode it runs your test suite and, unless the result is small, asks where to write its report files (see "What you get").
 
@@ -46,7 +46,7 @@ The skill guides the agent through six stages. Each is backed by reference files
 
 ### The discovery method
 
-When no table of known techniques fits, `DISCOVERY.md` gives the agent twenty moves drawn from how algorithm designers work, a research log, and a table of which move to try when one stalls:
+When no known technique fits, `DISCOVERY.md` gives the agent twenty moves drawn from how algorithm designers work, a research log, and a table of which move to try when one stalls:
 
 | Move | From |
 |---|---|
@@ -62,7 +62,7 @@ When no table of known techniques fits, `DISCOVERY.md` gives the agent twenty mo
 | Work backward from the final state, reverse the process, and test the extremes | Pólya |
 | Estimate before building, turning size and budget into the complexity needed; measure the growth rate | Bentley, Sedgewick |
 
-The algorithm tables are the toolbox, not the product: the skill's value is the method of finding, verifying, and measuring a better solution.
+The skill does not teach algorithms the agent already knows: its value is the method of finding, verifying, and measuring a better solution.
 
 ## Three modes
 
@@ -103,12 +103,12 @@ If your project publishes a library or an API that other people call, an interfa
 
 ### Option 1: Skills CLI (recommended)
 
-The [Skills CLI](https://skills.sh) installs the skill into the right place for your agent; it requires Node.js. The command in "Quick start" installs the skill for the current project only (the installed folder can be committed so your team gets it too). Pin both the CLI and the skill: `npx skills@<pinned version>` runs a reviewed version of the CLI instead of whatever npm serves today, and the `/tree/0.7.9/skills` form installs a tagged release whose notes are in the [changelog](CHANGELOG.md). The CLI documents folder URLs like this, not tags as such; it installed a tagged release correctly when tested.
+The [Skills CLI](https://skills.sh) installs the skill into the right place for your agent; it requires Node.js. The command in "Quick start" installs the skill for the current project only (the installed folder can be committed so your team gets it too). Pin both the CLI and the skill: `npx skills@<pinned version>` runs a reviewed version of the CLI instead of whatever npm serves today, and the `/tree/0.8.0/skills` form installs a tagged release whose notes are in the [changelog](CHANGELOG.md). The CLI documents folder URLs like this, not tags as such; it installed a tagged release correctly when tested.
 
 For your user account (active in every project), add `--global`:
 
 ```bash
-npx skills@<pinned version> add https://github.com/protechnocrats/algorithmic-intelligence/tree/0.7.9/skills \
+npx skills@<pinned version> add https://github.com/protechnocrats/algorithmic-intelligence/tree/0.8.0/skills \
   --skill algorithmic-intelligence \
   --global
 ```
@@ -127,7 +127,7 @@ npx skills@<pinned version> add https://github.com/protechnocrats/algorithmic-in
 Copy the `skills/algorithmic-intelligence/` folder (it contains `SKILL.md` and the `references/` folder it links to) into your agent's skills directory:
 
 ```bash
-git clone --branch 0.7.9 https://github.com/protechnocrats/algorithmic-intelligence.git
+git clone --branch 0.8.0 https://github.com/protechnocrats/algorithmic-intelligence.git
 cp -r algorithmic-intelligence/skills/algorithmic-intelligence <your-agent-skills-dir>/
 ```
 
@@ -364,18 +364,15 @@ The skill lives in `skills/algorithmic-intelligence/`. Its knowledge base is mod
 | File | Purpose |
 |---|---|
 | `SKILL.md` | Safety first (untrusted content, what to check before running a command, risky requests), then starting a task (the mode, translating the request, a table of every other file and when to open it), the mandatory rules in brief, modes, and the final-summary lines |
-| `WORKFLOW.md` | Report and apply mode: setup (including the test baseline and commit authorization), survey (scope, contracts, reachability to entry points, cost along the call chain, exposure), analysis, report; the full text of the mandatory rules ("Rule details") |
+| `WORKFLOW.md` | Report and apply mode: setup (including the test baseline and commit authorization), survey (scope, contracts, reachability to entry points, cost along the call chain, exposure), analysis, report; choosing an approach (the data-structure audit, the checks before using a technique, behavior-changing techniques, reusing what the project has, and which packages may be proposed when the standard library lacks a structure); the full text of the mandatory rules ("Rule details") |
 | `APPLYING.md` | Apply mode only: applying each item (pin and differential tests first, change, verify, benchmark, behavior changes held back, commits only if authorized), close-out, the apply results format, the final summary, and the `NEEDS-TESTING` and `BEHAVIOR-CHANGE` markers |
 | `WRITING-NEW-CODE.md` | Write mode: which rules apply to new code, sizing the workload, choosing structures, existing-code bottlenecks, tests, summary |
-| `DATA-STRUCTURES.md` | The audit of every collection on a hot path: dominant operations, current cost, best structure, and the reason for not switching, with a table from operation mix to suitable structure, and how to choose among them, including looking past today's operations |
-| `ALGORITHM-ARSENAL.md` | How to find candidates: six triage questions (starting with whether the work is needed at all), analyzing recursive code, routing by current complexity, lower bounds, reformulation, behavior-changing techniques, what to do when the best structure or algorithm is not in the standard library (existing direct dependencies first, then a package from the language file's reviewed list, considered even when the project has not added it, offered next to writing it) |
-| `CORE-TECHNIQUES.md` | Lookup tables of core techniques with their assumptions, production patterns, database queries, bit manipulation, combinations; loaded one section at a time |
 | `DISCOVERY.md` | The method for finding better algorithms when no known technique fits (see "The discovery method" above) |
-| `ADVANCED-TECHNIQUES.md` | Index of the advanced techniques: which domain file to load for which problem, and the rules shared by all of them |
-| `techniques/*.md` | Advanced techniques by domain: graphs (including choosing a representation) and trees; sequences, DP, search, and NP-hard problems; strings, automata, parsers, and ranked retrieval; math and numerics; machine learning and AI; image and signal processing; geometry and CAD; games and simulation; spatial data; hardware and concurrency; data at scale; optimization and scheduling (operations research); hostile inputs (including adaptive adversaries that observe outputs), secrets, and hard deadlines; distributed systems; queues and latency; specialized data structures; build systems, CI, and data pipelines; GPUs and other accelerators (offload, data-parallel algorithms, kernel-level techniques, measuring on a device); databases (finding where query time goes, query rewrites, indexes, writes and transactions, schema, connections, engine internals). Each domain file with its own traps has a "Behavior traps" section |
+| `HOSTILE-INPUTS.md` | Untrusted input, secrets, and hard deadlines: judging by the worst case, optimizations that weaken a defense, adaptive adversaries that observe outputs, algorithmic complexity attacks (including backtracking regular expressions), timing side channels, cryptography performance, worst-case execution time, finding worst-case inputs |
+| `BUILD-SYSTEMS.md` | Builds, CI jobs, code generation, test runs, and data pipelines that redo work when little changed |
 | `DIFFERENTIAL-TESTING.md` | How to verify equivalence: which tests to write (following the project's existing tests, pin tests at the real entry point, extracting a buried hot path, pinning assumptions), reference copies, changes to calls into other systems, changes that alter an interface (comparing through an adapter), what to compare (including aliasing and object identity), inputs, verification levels, the contract as executable checks, checking the check (planted differences and an A/A run), reporting evidence, testing a new data structure |
 | `BENCHMARKING.md` | How to measure: predictions, doubling experiments, the noise floor from an A/A run, sound statistics, memory, regression guards, component versus end-to-end effect, and whether a proxy metric implies the real target |
-| `BEHAVIOR-TRAPS.md` | Rewrites that look equivalent but are not: ordering, equality and keys, duplicates and nulls, aliasing, laziness and key functions, numbers, strings, time, removed work, hidden inputs and caching, concurrency, cancellation, security, errors and limits, I/O and databases; domain traps (machine learning, images, geometry, simulation) are in the matching `techniques/` file |
+| `BEHAVIOR-TRAPS.md` | Rewrites that look equivalent but are not: ordering, equality and keys, duplicates and nulls, aliasing, laziness and key functions, numbers, strings, time, removed work, hidden inputs and caching, concurrency, cancellation, security, errors and limits, I/O and databases; traps in domain code (databases, numerics, machine learning and accelerators, geometry and simulation, distributed systems) |
 | `REPORTING.md` | Report mode's formats: where reports go, the opening brief (result, decisions needed, top items), report header (request as understood, test baseline, scope, text addressed to AI assistants, hazards, language profile), item format, tried and rejected, bug log, behavior changes for review, final summary |
 | `languages/INDEX.md`, `languages/*.md` | Which companion file to load for which project, the per-language companions (structures and their costs, verified maintained packages, hidden costs, traps, and tooling), and `languages/GENERIC.md` for building and saving a profile for any other language |
 

@@ -1,6 +1,6 @@
 # Hostile Inputs, Secrets, and Hard Deadlines
 
-The shared rules and table conventions in `ADVANCED-TECHNIQUES.md` apply to every table here.
+Each table row gives the signal in code, the technique, the conditions under which it is valid, and the typical result; "Rules for every technique" in `WORKFLOW.md` applies to every row.
 
 **Contents:** Judge by the worst case · Optimizations that weaken a defense · Adaptive adversaries: when outputs reveal the randomness · Algorithmic complexity attacks · Secrets and timing side channels · Cryptography performance · Hard deadlines (worst-case execution time) · Finding worst-case inputs
 
@@ -10,7 +10,8 @@ For code where the exposure check (Phase 2 in `WORKFLOW.md`) finds untrusted inp
 
 - **Untrusted input voids expected bounds.** Average-case and expected bounds hold only while the randomness behind them is secret from the attacker (a hash keyed with a per-process secret, pivots or priorities from an unpredictably seeded generator). Report the worst-case bound next to the expected one, and benchmark the worst case.
 - **Keep every limit.** Any bound on what one input or client can make the system spend (size, nesting depth, length fields, counts, time, rate, per-client quotas) is part of the defense; loosening one for speed is a security regression ("When the request itself is risky" in `SKILL.md`). A limit the developer asks to change is their decision about their system: state what the new value exposes at its maximum (memory and time per request), and keep a bound in place.
-- **Covered elsewhere:** hash tables the project implements itself (`techniques/specialized-structures.md`), regular-expression backtracking (`techniques/strings-and-text.md`), unbounded queues and fan-out (`techniques/queues-and-latency.md`).
+- **Queues and pools are limits too.** Existing queue bounds, pool sizes, concurrency limits, rate limits, and timeouts bound what a burst of requests can make the system spend; raising or removing one for speed removes the defense.
+- **Structures the project implements itself** follow the same rules as the platform's: a hash table, cuckoo table, or Bloom filter over attacker-chosen keys uses a hash keyed with a per-process secret, and a cache keyed by input bounds its negative entries, since attacker-chosen missing keys can fill it.
 
 ## Optimizations that weaken a defense
 
@@ -64,7 +65,8 @@ A change that gives every input the code accepts today the same result is a veri
 | Decompression, archive extraction, or expansion driven by input (XML entities, YAML aliases, templates) | Limits on output size, expansion ratio, entry count, and nesting, checked while streaming rather than after | Rejecting input changes behavior: in existing code, new limits are listed for approval; in new code, they are set from the start (the limits paragraph at the top of "Algorithmic complexity attacks") | Memory and time bounded regardless of how small the input is |
 | Buffers allocated from a length field in the input | Check the length against the remaining input and a maximum before allocating, or grow while reading | Valid inputs parse to the same result | Memory proportional to data actually received |
 | Sizes, offsets, counts, or sums computed from input values (count × element size, offset + length, a total of user amounts) in code being rewritten, or a narrower integer type proposed for speed | Keep the original's integer width and checks; in new arithmetic of this kind, use checked arithmetic or a range check before allocating or comparing | A narrower type only when validation proves the range, not test data; an overflow the original already has is a bug to record (rule 4), not to fix | No new path where a wrapped size allocates a short buffer that is then overrun, or a wrapped sum passes a limit check |
-| Regular-expression patterns, not just inputs, supplied by users | A linear-time engine plus limits on pattern size and compiled program size | Match semantics checked as in the regular-expression row of `techniques/strings-and-text.md` | No pattern can force exponential matching |
+| Regular expression with nested or overlapping quantifiers (`(a+)+`, `(a\|a)*`, `.*.*x`), run by a backtracking engine on long or untrusted input | Rewrite the pattern to remove the ambiguity (atomic groups or possessive quantifiers where supported), or switch to a linear-time engine (Thompson NFA or lazy DFA, such as RE2, Rust's `regex`, Go's `regexp`) | Linear-time engines lack backreferences and lookaround; compare leftmost-first versus leftmost-longest, capture contents, Unicode classes, anchors, and line modes. A new engine is usually a dependency (rule 7). Keep existing match timeouts and input length limits | Exponential worst case for nested quantifiers such as `(a+)+`, polynomial (cubic for an unanchored search) for patterns such as `.*.*x` → O(n·m) for text length n and pattern size m |
+| Regular-expression patterns, not just inputs, supplied by users | A linear-time engine plus limits on pattern size and compiled program size | Match semantics checked as in the previous row | No pattern can force exponential matching |
 | A pattern, query, or command built by inserting input into its text (a regular expression from a search term, a `LIKE` clause, a shell or SQL string) | Plain substring or prefix search, or escape the input with the platform's function (`re.escape`, `Pattern.quote`) and keep queries parameterized | Same matches as the original for every input, including input containing metacharacters; if the original did not escape, record the injection as a bug and keep its matching unchanged | No injection, and no attacker-chosen backtracking pattern |
 
 ## Secrets and timing side channels
@@ -114,7 +116,7 @@ For interrupt handlers, kernel paths that cannot sleep, embedded control loops, 
 
 | Signal | Technique | Valid when | Typical result |
 |---|---|---|---|
-| A hash table or dynamic array grows on the deadline path | Preallocate to the maximum size, use a fixed-capacity ring buffer, or rehash incrementally (`techniques/specialized-structures.md`) | The maximum is known and fits the memory budget | No O(n) growth spike inside the deadline |
+| A hash table or dynamic array grows on the deadline path | Preallocate to the maximum size, use a fixed-capacity ring buffer, or rehash incrementally | The maximum is known and fits the memory budget | No O(n) growth spike inside the deadline |
 | Allocation, garbage collection, or lazy initialization on the deadline path | Preallocated pools and arenas; initialization moved to startup; no allocation in the path | Objects are fully reset before reuse | Allocator and collector pauses removed from the path |
 | Amortized or self-adjusting structures (splay trees, structures with periodic rebuilds) on the deadline path | Structures with worst-case bounds (balanced trees, deamortized versions that spread rebuilds across operations) | Same results; usually slower on average | No single slow operation |
 

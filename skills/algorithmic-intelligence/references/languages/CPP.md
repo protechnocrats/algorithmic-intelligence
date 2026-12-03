@@ -8,26 +8,22 @@ Record the C++ standard (`-std=c++17`, `c++20`, `c++23`), the compiler and versi
 
 | Structure | API | Key costs | Notes |
 |---|---|---|---|
-| Growable array | `std::vector<T>` | index O(1), `push_back` amortized O(1), insert or erase in the middle O(n) | `reserve` avoids reallocation. Reallocation invalidates every iterator, pointer, and reference into it |
-| Double-ended queue | `std::deque<T>` | both ends O(1), index O(1) | Insertion at the ends invalidates iterators but not references |
-| Linked lists | `std::list`, `std::forward_list` | O(1) insert, erase, and `splice` at a known position | A cache miss per node; rarely right. `list::size` is O(1) since C++11; `forward_list` has no `size` |
-| Hash map / set | `std::unordered_map`, `std::unordered_set` | O(1) average, O(n) worst | A node, and an allocation, per element. Rehashing invalidates iterators but not references. Iteration order is unspecified and differs between library implementations and with insertion history. `reserve` avoids rehashing |
-| Ordered map / set | `std::map`, `std::set`, `multimap`, `multiset` | O(log n); `lower_bound`, `upper_bound`, `equal_range` | Sorted iteration; iterators stay valid until their element is erased |
+| Growable array | `std::vector<T>` | `push_back` amortized O(1) | Reallocation invalidates every iterator, pointer, and reference into it |
+| Double-ended queue | `std::deque<T>` | both ends O(1) | Insertion at the ends invalidates iterators but not references |
+| Linked lists | `std::list`, `std::forward_list` | `splice` O(1) | `list::size` is O(1) since C++11; `forward_list` has no `size` |
+| Hash map / set | `std::unordered_map`, `std::unordered_set` | O(1) average, O(n) worst | A node, and an allocation, per element. Rehashing invalidates iterators but not references. Iteration order differs between library implementations and with insertion history |
+| Ordered map / set | `std::map`, `std::set`, `multimap`, `multiset` | O(log n) | Iterators stay valid until their element is erased |
 | Flat map / set (C++23) | `std::flat_map`, `std::flat_set` | lookup O(log n), insert and erase O(n) | Sorted contiguous storage: fast lookup and iteration, slow updates. Check the standard library version provides them |
-| Priority queue | `std::priority_queue`; `std::make_heap`, `push_heap`, `pop_heap` | `push`/`pop` O(log n), `top` O(1) | Max-heap by default (`std::greater` for min); no decrease-key |
-| Bitset | `std::bitset<N>` (fixed size), `std::vector<bool>` (dynamic) | O(1) access; whole-set operations O(N / word size) | `vector<bool>` packs bits and hands out proxy objects instead of references (`auto& b = v[i]` does not compile; `auto b = v[i]` aliases the vector) |
+| Bitset | `std::bitset<N>` (fixed size), `std::vector<bool>` (dynamic) | whole-set operations O(N / word size) | `vector<bool>` packs bits and hands out proxy objects instead of references (`auto& b = v[i]` does not compile; `auto b = v[i]` aliases the vector) |
 | Strings | `std::string`, `std::string_view` (C++17) | `+=` amortized O(1) per character; `substr` copies O(k); `string_view::substr` O(1) | Short strings are stored inline (implementation behavior). A `string_view` does not own its characters |
-| Views of arrays | `std::span` (C++20) | O(1) | Non-owning, like `string_view` |
 | Sorting and selection | `std::sort`, `std::stable_sort`, `std::partial_sort`, `std::nth_element` | `sort` O(n log n) worst case (C++11+), not stable; `stable_sort` O(n log n) with extra memory, O(n log² n) without; `partial_sort` O(n log k); `nth_element` O(n) average | Every comparator must be a strict weak ordering ("C++-specific traps") |
-| Searching | `std::lower_bound`, `upper_bound`, `equal_range`, `binary_search` | O(log n) on random-access iterators | `binary_search` returns only a `bool`; `lower_bound` gives the first match |
-| Removal | `std::erase`, `std::erase_if` (C++20); `remove`/`remove_if` with `erase` | O(n) for the whole pass | `std::unique` removes only consecutive duplicates |
 | Lazy views | `std::views::filter`, `transform`, `take` (C++20) | No intermediate container | Run when iterated, and again on each iteration |
 
-Not in the standard library before C++23: flat maps. Not in it at all: open-addressing hash tables, B-trees, small vectors with inline storage, dynamic bitsets other than `vector<bool>`, ring buffers, LRU caches, tries.
+Not in the standard library: open-addressing hash tables, B-trees, small vectors with inline storage, dynamic bitsets other than `vector<bool>`, ring buffers, LRU caches, tries.
 
 ### Packages
 
-These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only libraries to consider, whether or not the build declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `ALGORITHM-ARSENAL.md`). A header copied into the project is a dependency too. A small structure the project writes for itself (ring buffer, bitset over `uint64_t` words) needs no permission but needs its own tests.
+These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only libraries to consider, whether or not the build declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `WORKFLOW.md`). A header copied into the project is a dependency too. A small structure the project writes for itself (ring buffer, bitset over `uint64_t` words) needs no permission but needs its own tests.
 
 | Library | Provides | Watch for |
 |---|---|---|
@@ -38,20 +34,11 @@ These are dependencies (rule 7). Besides what the project declares and what the 
 
 | Pattern | Cost | Fix |
 |---|---|---|
-| `for (auto x : v)` over strings, vectors, or large structs | Copies each element | `const auto&` (or `auto&` when the loop modifies elements: check the contract) |
-| Containers or strings passed by value | A copy per call | `const T&`, `std::span`, `std::string_view` (lifetime trap below) |
 | `m[k]` on a `std::map` or `unordered_map` to read | Inserts a default element when missing, which changes the map | `find`, `contains` (C++20) |
-| `find` then `insert` or `m[k] = v` | Two lookups | `try_emplace`, `insert_or_assign`, or the iterator from `find` |
 | Lookup in `std::map<std::string, V>` with a `const char*` or `string_view` | Builds a temporary `std::string` per lookup | A transparent comparator `std::less<>` (C++14); for unordered containers, a transparent hash and equality (C++20) |
-| `s = s + piece` in a loop | Copies the whole string each time: O(n²) | `s += piece`, with `reserve` |
-| `s.substr(...)` to read part of a string | Copies the substring | `std::string_view` over it |
 | `std::endl` in a loop | Flushes the stream every line | `'\n'` (a behavior change for interactive output or on crash: "Buffering" in `BEHAVIOR-TRAPS.md`) |
 | `std::cin >>` and `std::cout <<` on large data | Synchronization with C stdio and locale handling | `std::ios::sync_with_stdio(false)` (then do not mix with `printf`), or read whole buffers and parse with `std::from_chars` (parsing trap below) |
-| `v.erase(v.begin())` or `v.insert(v.begin(), x)` as a queue | O(n) per operation | `std::deque` or a ring buffer |
-| `erase` inside a loop over a vector | O(n²) | `std::erase_if`, or `remove_if` then one `erase` |
-| `std::find` or `std::count` inside a loop | O(n·m) | A hash set or a sorted vector with `lower_bound`, built once (ordering trap) |
 | `std::shared_ptr` copied in hot paths | Atomic reference-count updates | Pass `const std::shared_ptr<T>&` or `T&` when ownership does not move |
-| `std::function` or virtual calls in a hot loop | Indirect call, no inlining; `std::function` may allocate for large captures | Templates or a concrete type, if the contract allows |
 | `std::regex` construction in a loop or hot function | Compiles each time, and matching is slow in common implementations | Construct once (`static const`); RE2 is a dependency |
 | Exceptions thrown in a common case | Throwing is far slower than returning | Keep what the original throws (contract); an error-code path for new code |
 | `std::accumulate` with a `std::string` or vector accumulator before C++20 | Copies the accumulator per element: O(n²) | A loop with `+=` |
@@ -72,7 +59,6 @@ These are dependencies (rule 7). Besides what the project declares and what the 
 
 | Operation | C++ |
 |---|---|
-| And, or, xor, not, shifts | `&`, `\|`, `^`, `~`, `<<`, `>>` |
 | Popcount, trailing / leading zeros (C++20) | `<bit>`: `std::popcount`, `std::countr_zero`, `std::countl_zero` (unsigned types only; a zero input returns the bit width) |
 | Powers of two, rotation (C++20) | `std::has_single_bit`, `std::bit_ceil`, `std::bit_floor`, `std::bit_width`, `std::rotl`, `std::rotr` |
 | Reinterpreting bits | `std::bit_cast` (C++20) instead of a pointer cast or union; `std::byteswap` (C++23); `std::endian` |
@@ -83,7 +69,7 @@ Shifting by at least the type width, or by a negative count, is undefined. Since
 ## C++-specific traps
 
 - **Unordered iteration order** differs between libstdc++, libc++, and the Microsoft STL, and changes with rehashing, `reserve`, and insertion history. Switching to an open-addressing table (Abseil, Boost) changes it again; output that came from iterating an unordered container needs sorting to be deterministic.
-- **Sort stability.** `std::sort` is not stable; `std::stable_sort` is. Replacing one with the other changes the order of equal elements.
+- **Sort stability.** Replacing `std::sort` with `std::stable_sort`, or the reverse, changes the order of equal elements.
 - **Comparators must be a strict weak ordering.** A comparator using `<=`, one inconsistent with NaN, or one that changes during the sort is undefined behavior: some implementations of `std::sort` then read outside the range. Keep the original comparator's exact meaning and check it against this requirement when writing a new one.
 - **Iterator, pointer, and reference invalidation.** `vector` growth invalidates everything into it; `unordered_map` rehashing invalidates iterators; open-addressing tables also invalidate pointers and references. Code that held pointers into a container keeps working only if the new structure keeps them valid; using an invalidated one is undefined behavior.
 - **Lifetimes of views.** Changing a member, return type, or parameter from `std::string` or `std::vector` to `std::string_view` or `std::span` makes it point into storage someone else owns; returning a view of a temporary dangles. Every such change is a contract change, checked at every caller.
@@ -92,7 +78,7 @@ Shifting by at least the type width, or by a negative count, is undefined. Since
 - **Parallel algorithms and `std::reduce`.** `std::reduce`, `transform_reduce`, and the execution policies (`std::execution::par`) combine elements in an unspecified order, so floating-point results differ from `std::accumulate`; an exception thrown inside a parallel algorithm calls `std::terminate`.
 - **Memory order.** Weakening `std::atomic` operations from the default sequentially consistent order to `acquire`, `release`, or `relaxed` for speed changes what other threads may see; it needs a written argument and tests under ThreadSanitizer, and still is not proven by them. `volatile` does not synchronize threads.
 - **ABI is part of a published library's contract.** Changing a class's members, a function's parameters, or an inline function in a public header breaks callers built against the old version even when the source still compiles (rule 11: callers out of reach).
-- **Compile time is a cost too.** Templates and header-only libraries added to many translation units slow every build (`techniques/build-systems.md` covers builds).
+- **Compile time is a cost too.** Templates and header-only libraries added to many translation units slow every build (`BUILD-SYSTEMS.md` covers builds).
 
 ## Testing and benchmarking
 

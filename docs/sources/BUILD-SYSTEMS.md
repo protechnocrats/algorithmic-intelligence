@@ -1,4 +1,4 @@
-# Sources for `skills/algorithmic-intelligence/references/techniques/build-systems.md`
+# Sources for `skills/algorithmic-intelligence/references/BUILD-SYSTEMS.md`
 
 Where each claim in that file comes from, for maintainers and reviewers. Not part of the installed skill.
 
@@ -40,7 +40,6 @@ Where each claim in that file comes from, for maintainers and reviewers. Not par
 
 ## Doing less work
 
-- Milos Gligoric, Lamyaa Eloussi, and Darko Marinov, "Practical Regression Test Selection with Dynamic File Dependencies," ISSTA 2015 (Ekstazi): tracks each test's file dependencies at run time; on 615 revisions of 32 Java projects, end-to-end test time fell 32% on average and 54% for longer-running suites, compared with running all tests.
 - Gregg Rothermel and Mary Jean Harrold, "A Safe, Efficient Regression Test Selection Technique," *ACM TOSEM* 6(2), 1997: selection is safe only when it includes every test whose behavior a change can affect (the dependency-completeness condition).
 - Mateusz Machalica, Alex Samylkin, Meredith Porth, and Satish Chandra, "Predictive Test Selection," ICSE-SEIP 2019 (arXiv:1810.05286): learned selection at Facebook halves testing infrastructure cost while still reporting over 99.9% of faulty changes and over 95% of individual test failures, so some failures are missed by design.
 - Atif Memon et al., "Taming Google-Scale Continuous Testing," ICSE-SEIP 2017: Google's continuous testing selects tests by reverse dependencies on changed files in the build graph.

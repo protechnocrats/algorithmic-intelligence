@@ -15,7 +15,7 @@ Where each claim in that file comes from, for maintainers and reviewers. Not par
 - `atoi`/`atof` undefined on overflow: C17 7.22.1.2 ("If the value of the result cannot be represented, the behavior is undefined").
 - `strtol` (whitespace, sign, base 0 prefixes, `ERANGE`, `endptr`): C17 7.22.1.4. `strtod` (`nan`, `inf`, hex floats, locale decimal point): C17 7.22.1.3; the locale's effect on `printf` and `scanf`: C17 7.11.1.1 (`setlocale`, `LC_NUMERIC`).
 - `<ctype.h>` arguments must be `EOF` or representable as `unsigned char`: C17 7.4 paragraph 1.
-- Keyed hashing against chosen collisions: Jean-Philippe Aumasson and Daniel J. Bernstein, "SipHash: a fast short-input PRF," INDOCRYPT 2012; Crosby and Wallach, USENIX Security 2003 (see `docs/sources/techniques/hostile-inputs.md`).
+- Keyed hashing against chosen collisions: Jean-Philippe Aumasson and Daniel J. Bernstein, "SipHash: a fast short-input PRF," INDOCRYPT 2012; Crosby and Wallach, USENIX Security 2003 (see `docs/sources/HOSTILE-INPUTS.md`).
 - Default 8 MB main-thread stack on typical Linux: the `RLIMIT_STACK` soft limit in getrlimit(2) (man7.org/linux/man-pages/man2/getrlimit.2.html), whose default distributions set to 8 MiB; it is configuration, not a guarantee.
 - POSIX `regexec` with backreferences: POSIX.1-2017, Base Definitions, chapter 9 "Regular Expressions" (backreferences in basic regular expressions); matching with backreferences is NP-hard (Alfred V. Aho, "Algorithms for Finding Patterns in Strings," *Handbook of Theoretical Computer Science*, 1990).
 

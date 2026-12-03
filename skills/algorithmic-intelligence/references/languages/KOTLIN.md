@@ -34,54 +34,38 @@ Do not swap existing Java structures for this preference alone: behavior differs
 
 ## Built-in structures
 
-| Structure | Kotlin API | Key costs | Notes |
-|---|---|---|---|
-| Dynamic array | `mutableListOf`, `ArrayList` | get/set O(1), append amortized O(1), front insert/remove O(n), `contains` O(n) | `listOf` is read-only, not immutable |
-| Hash set / map | `hashSetOf`, `hashMapOf` | O(1) expected; worst case under "Unkeyed hashing" | No order guarantee |
-| Insertion-ordered set / map | `mutableSetOf`, `setOf`, `mutableMapOf`, `mapOf`, `toSet()`, `associate*`, `groupBy` | O(1) expected | All preserve insertion order. Bounded LRU in common code: `remove` then `put` on a hit (a plain `put` keeps the old position), evict `keys.first()` |
-| Double-ended queue | `kotlin.collections.ArrayDeque` | both ends O(1) amortized, indexed get O(1) | Common code |
-| Sorted set / map | `sortedSetOf`, `sortedMapOf` | O(log n) | JVM only |
-| Priority queue | `java.util.PriorityQueue` | offer/poll O(log n), `remove(x)` O(n) | JVM only |
-| Primitive arrays | `IntArray`, `LongArray`, `BooleanArray`, `DoubleArray` | O(1), no boxing | See the array-equality trap |
-| Bitset, enum set / map | `java.util.BitSet`, `EnumSet`, `EnumMap` | O(1) per bit, O(n/64) bulk | JVM only |
-| Lazy pipeline | `asSequence()` | No intermediate lists | Changes evaluation order; can be slower on small inputs |
-| Persistent collections | `kotlinx.collections.immutable` | Updates share storage instead of copying | Experimental pre-1.0 dependency; replaces copy-per-update state (`state = state + item`) |
+- **Hash set / map** (`hashSetOf`, `hashMapOf`): no order guarantee; worst case under "Unkeyed hashing".
+- **Insertion-ordered by default:** `mutableSetOf`, `setOf`, `mutableMapOf`, `mapOf`, `toSet()`, `associate*`, and `groupBy` all preserve insertion order. Bounded LRU in common code: `remove` then `put` on a hit (a plain `put` keeps the old position), evict `keys.first()`.
+- **Lazy pipeline:** `asSequence()` avoids intermediate lists but changes evaluation order and can be slower on small inputs.
+- **Persistent collections:** `kotlinx.collections.immutable` updates share storage instead of copying. An experimental pre-1.0 dependency; replaces copy-per-update state (`state = state + item`).
 
 ### Packages
 
-These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only packages to consider, whether or not the module's manifest declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `ALGORITHM-ARSENAL.md`). On the JVM, Java's packages apply too (`JAVA.md`).
+These are dependencies (rule 7). Besides what the project declares and what the developer names, they are the only packages to consider, whether or not the module's manifest declares them: use a declared one like the standard library, and propose an undeclared one when it beats what the standard library offers ("When the best technique is not available" in `WORKFLOW.md`). On the JVM, Java's packages apply too (`JAVA.md`).
 
 | Package | Provides | Watch for |
 |---|---|---|
 | `org.jetbrains.kotlinx:kotlinx-collections-immutable` | `PersistentList`, `PersistentSet`, `PersistentMap` and builders, on all targets | Its API is experimental. `persistentSetOf` and `persistentMapOf` keep insertion order; the `persistentHash*` forms do not |
 | `androidx.collection:collection` (Google Maven, Kotlin Multiplatform) | `LruCache`, `ScatterMap` (a flat hash table), `MutableIntList`, `MutableLongList`, `LongSparseArray` | `SieveCache` is also there and is not an LRU: its eviction order differs |
 
-No maintained multiplatform sorted map or priority queue from JetBrains or Google was found: check the registry for a well-maintained one to offer. Otherwise use `expect`/`actual`, or write a priority queue in the project with tests; a sorted map is a balanced tree, which stays a dependency request ("When the best technique is not available" in `ALGORITHM-ARSENAL.md`).
+No maintained multiplatform sorted map or priority queue from JetBrains or Google was found: check the registry for a well-maintained one to offer. Otherwise use `expect`/`actual`, or write a priority queue in the project with tests; a sorted map is a balanced tree, which stays a dependency request ("When the best technique is not available" in `WORKFLOW.md`).
 
 ## Hidden costs
 
 | Pattern | Cost | Fix |
 |---|---|---|
 | `list = list + item` or `+=` on a `var` read-only `List` in a loop | Copies each step: O(n²) | `mutableListOf` and `add`, `buildList { }`, or a persistent list |
-| `item in list`, `indexOf`, `first { }`, `find` in a loop | O(n) per call | `toHashSet()` or `associateBy { }` once (traps: duplicates, exception type, float equality) |
 | `list - other`, `removeAll(other)`, `retainAll(other)` with `other` a `List` | O(n·m) in current Kotlin (from the 2.4 source): `other` stays a list, so each element costs a linear `contains`. Kotlin 1.5 and earlier could convert the argument to a `HashSet` first, giving O(n + m) and hash equality; 1.6 stopped. On the JVM, the system property `kotlin.collections.convert_arg_to_set_in_removeAll=true` turns the conversion back on, so check the project's version and whether it sets that property | Pass a `Set` |
 | `elementAt(i)` or `last()` on a non-`List`, `count()` on a `Sequence` or non-`Collection` `Iterable`, in a loop | O(n) per call (`count()` on any `Collection` is O(1); on a `Sequence` it re-runs the chain) | Index a list, or keep the value |
-| `removeAt(0)` as a queue; `remove` inside an index loop | O(n) per removal | `ArrayDeque.removeFirst()`; `removeAll { }`/`retainAll { }` filter in place in O(n) *(measured)* |
+| `remove` inside an index loop | O(n) per removal | `removeAll { }`/`retainAll { }` filter in place in O(n) *(measured)* |
 | `windowed(k)` then aggregating each window | O(n·k) allocation | A sliding aggregate: O(n) |
-| `sorted()`, `sortedBy`, `maxBy` inside a loop | O(n log n) or O(n) per iteration | Sort once, or a `TreeMap` or heap |
 | `sortedBy { parse(it) }`, `sortedByDescending`, `sortedWith(compareBy { parse(it) })` | Named like a keyed sort, but the selector runs for both elements on every comparison, with no caching: about 2·n log n calls | `map { parse(it) to it }.sortedBy { it.first }.map { it.second }` (the sort is stable, so ties keep their order). Not needed for a property read |
 | `sortedBy { order.indexOf(it) }` | O(n·m log n) | A map from value to first index, built once; missing values rank −1 as `indexOf` does |
-| `filter { it in other.toSet() }` | Rebuilds the set per element | Build it once outside the lambda |
-| `drop(1)` in recursion | `drop` builds a new list: O(n²) | Pass indices, or `subList` (a view, so changes to the base show through) |
-| `toInt()` in `try`/`catch` in a hot loop | A stack trace per failed parse | `toIntOrNull()` |
-| `groupBy { }.mapValues { it.value.size }` | Builds every group's list | `groupingBy { }.eachCount()` |
 | `containsKey(k)` then `get(k)` | Two lookups | `get` with a null check, or `getOrPut` (null-value trap) |
 | A sequence consumed by two terminal operations | Re-runs the chain | `toList()` once |
-| `filter { }.size`, `filter { }.isNotEmpty()`, `map { }.sum()` | An intermediate list | `count { }`, `any { }`, `sumOf { }` |
 | `Pair(a, b)` or a `data class` as a hash key in hot code | Allocation and boxing per lookup; a data class's `hashCode` recomputes over every property each call, so a key holding a large list rehashes it every lookup | `IntArray` indexed `r * width + c` for dense keys; pack two `Int`s into one `Long` (one boxed object instead of three) |
-| `List<Int>`, `Map<Int, Int>`, a `value class` in a generic or nullable position | Boxing, GC, poor locality | `IntArray`, counting arrays, bitsets |
+| A `value class` in a generic or nullable position | Boxed like `List<Int>` | `IntArray`, counting arrays, bitsets |
 | `foo(*array)` in a loop | Copies the array: O(n) per call, and the callee's writes do not reach the caller *(measured)* | Pass the array if it matters; then the callee can change the caller's data, a behavior change |
-| `string += x` in a loop; `Regex(...)`/`toRegex()` in a hot function | O(n²) copying; recompilation | `buildString { }`; hoist the `Regex` to a top-level or companion `val` |
 
 ### Input handling and security
 
@@ -92,15 +76,8 @@ No maintained multiplatform sorted map or priority queue from JetBrains or Googl
 
 ## Bit manipulation
 
-| Operation | Kotlin |
-|---|---|
-| And, or, xor, not | `and`, `or`, `xor`, `inv()` |
-| Shift left, arithmetic right, logical right | `shl`, `shr`, `ushr` |
-| Popcount, trailing / leading zeros | `countOneBits()`, `countTrailingZeroBits()`, `countLeadingZeroBits()` |
-| Lowest / highest set bit | `takeLowestOneBit()`, `takeHighestOneBit()` |
-| 64 flags | `Long` with `1L shl i` (`1 shl i` is an `Int`) |
-
-Shift counts use the low 5 (`Int`) or 6 (`Long`) bits: `1 shl 32 == 1`, `1L shl 64 == 1L`. `%` takes the dividend's sign; `mod()` is the floor modulus.
+- 64 flags: `Long` with `1L shl i` (`1 shl i` is an `Int`).
+- Shift counts use the low 5 (`Int`) or 6 (`Long`) bits: `1 shl 32 == 1`, `1L shl 64 == 1L`. `%` takes the dividend's sign; `mod()` is the floor modulus.
 
 ## Kotlin-specific traps
 
@@ -110,10 +87,8 @@ Shift counts use the low 5 (`Int`) or 6 (`Long`) bits: `1 shl 32 == 1`, `1L shl 
 - **`getOrPut` treats a `null` value as missing** and replaces it. Kotlin 2.4 adds experimental `getOrPutIfMissing` and `getOrPutIfNull`. On a `ConcurrentMap`, `getOrPut` is not atomic: when threads race on a missing key, each may run the default, and all but one result is discarded in favor of the value inserted first; use `computeIfAbsent` when the default is expensive or has side effects.
 - **Floating-point equality depends on the static type.** `==` on values typed `Double`/`Float` is IEEE 754 (`NaN != NaN`, `-0.0 == 0.0`); in collections, generics, `Any`, and data-class `equals` it is `equals` (`NaN` equals itself, `-0.0 != 0.0`; the data-class case is undocumented *(measured)*). Moving a `==` loop into a `Set`, `Map`, `contains`, or data-class comparison changes results for `NaN` and `-0.0`. `sorted()` puts `NaN` last; `maxOrNull()` returns `NaN` if any value is `NaN`; a manual `>` loop skips it, unless `NaN` is the first element and becomes the starting value, where it stays.
 - **Arrays compare by reference** in `==`, sets, maps, `distinct()`, and data-class `equals`/`hashCode`; replacing `List<Int>` with `IntArray` changes all of them. `contentEquals`/`contentHashCode` compare contents.
-- **Mutable keys.** A `data class` with `var` properties used as a key is lost when mutated.
 - **Unkeyed hashing.** On the JVM, `String` and integer hashes are fixed, so chosen keys collide; `HashMap` tree bins help only `Comparable` keys (OpenJDK: O(log n) per bucket), not data-class keys or the Native and JS implementations. Worst case O(n) per lookup.
 - **Sorts** (`sort`, `sortBy`, `sortedWith`, `Array<T>.sortWith`) are stable on every target. `sortedBy { }.reversed()` reverses equal elements; `sortedByDescending { }` keeps them. `binarySearch` may return any equal index. `maxBy`, `maxWith`, `minBy` return the first extreme; `sortedBy { }.last()` the last.
-- **Sequences are lazy:** lambdas interleave element by element and run only at a terminal operation.
 - **Strings are UTF-16:** `length` counts code units; `reversed()` keeps surrogate pairs together but splits grapheme clusters (combining marks, emoji sequences, flags). Kotlin's `split(",")` is literal and keeps trailing empty strings; Java's `String.split` takes a regex and drops them.
 - **Silent `Int` overflow,** including `sum()` on `List<Int>`; use `Long`, `sumOf { it.toLong() }`, or `Math.multiplyExact`.
 - **Read-only is not immutable:** an internal `MutableList` returned as `List` can be mutated by Java callers.

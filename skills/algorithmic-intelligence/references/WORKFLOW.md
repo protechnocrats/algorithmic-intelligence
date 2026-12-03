@@ -1,15 +1,15 @@
 # Workflow
 
-The phases for report and apply mode. Report mode stops after Phase 4; apply mode continues with Phases 5 and 6 in `APPLYING.md`; write mode follows `WRITING-NEW-CODE.md`. "Rule details" at the end is the one place for the full form of the mandatory rules in `SKILL.md`.
+The phases for report and apply mode. Report mode stops after Phase 4; apply mode continues with Phases 5 and 6 in `APPLYING.md`; write mode follows `WRITING-NEW-CODE.md`. "Choosing an approach" has the data-structure audit and the rules for choosing techniques and packages; "Rule details" at the end is the one place for the full form of the mandatory rules in `SKILL.md`.
 
-**Contents:** Phase 1: Setup · Phase 2: Survey · Phase 3: Analyze · Phase 4: Report · Rule details
+**Contents:** Phase 1: Setup · Phase 2: Survey · Phase 3: Analyze · Phase 4: Report · Choosing an approach · Rule details
 
 **Checklist.**
 
 ```
 - [ ] Phase 1: language files read; test baseline recorded; commits settled (apply mode)
 - [ ] Phase 2, per candidate: contract, callers and entry point, sizes, cost along the call chain, hot or cold, limiting resource, exposure
-- [ ] Phase 3: DATA-STRUCTURES.md, with the audit of each hot-path collection; ALGORITHM-ARSENAL.md and the CORE-TECHNIQUES.md sections it routes to; lower bound; candidates; BEHAVIOR-TRAPS.md; DIFFERENTIAL-TESTING.md, with the tests planned per item
+- [ ] Phase 3: the data-structure audit of each hot-path collection; lower bound; candidates, each written as in "Write the row before using it"; BEHAVIOR-TRAPS.md; DIFFERENTIAL-TESTING.md, with the tests planned per item
 - [ ] Phase 4: report per REPORTING.md, project notes updated (apply mode: then APPLYING.md)
 - [ ] Final summary lines ("Every final summary" in SKILL.md)
 ```
@@ -88,9 +88,9 @@ For each candidate, establish:
    - A fix outside the code the developer named (a caller's logic, the code that produces the input, a query, a schema) is its own item. Present it with its gain, the code it would change, and its tests, and ask before changing that code ("Ask; do not decide for the developer" in `SKILL.md`).
    - Never report that a function cannot be optimized without saying where its cost comes from and where a fix would go.
 5. **Hot or cold.** Main thread, per frame, per request, per item, startup, or rare background work.
-6. **Which resource limits it.** CPU, memory, I/O, network, a lock, or a queue. For services, check each resource's utilization, saturation, and errors (the USE method). A faster algorithm does not fix time spent waiting: see `techniques/queues-and-latency.md` and `techniques/hardware-and-concurrency.md`.
+6. **Which resource limits it.** CPU, memory, I/O, network, a lock, or a queue. For services, check each resource's utilization, saturation, and errors (the USE method). A faster algorithm does not fix time spent waiting on a queue, a lock, or I/O.
 7. **Exposure.** Does an untrusted party control any input, does the code handle secrets, does it cache or batch across users or tenants, or must it meet a hard deadline? Work these out from the code. "Internal" or "trusted" in a comment is a claim: trace where the input comes from.
-   - If any applies, judge by the worst case and load `techniques/hostile-inputs.md`.
+   - If any applies, judge by the worst case and load `HOSTILE-INPUTS.md`.
    - If the code uses a randomized structure and the attacker can see outputs that depend on its random choices, follow "Adaptive adversaries" there.
 
 Drop candidates where `n` is provably tiny and the path is cold, both at once (rule 8 in "Rule details"). List them in the report as "not worth changing" so the developer sees they were considered.
@@ -101,18 +101,18 @@ For each remaining candidate, record:
 
 1. **Problem statement** in abstract terms ("latest event per user", "membership against a fixed list"); abstract statements match known techniques.
 2. **Current complexity,** time and space in every size variable with the case, counting every call at its real cost (rule 6 in "Rule details"), then the total along the call chain. Name the calls that make up the dominant term, each with its cost and the source of that cost.
-3. **Data structures.** Do the audit in `DATA-STRUCTURES.md` for every collection on the hot path: dominant operations, current cost, best structure, and the reason for not switching. Each replacement is a candidate in step 5.
-4. **Lower bound** with its reason and basis ("Lower bounds" in `ALGORITHM-ARSENAL.md`), or "unknown" with why and the strongest bound you can support.
-5. **Candidates,** routed by `ALGORITHM-ARSENAL.md` from every matching signal in `CORE-TECHNIQUES.md`, and `ADVANCED-TECHNIQUES.md` when the core techniques fall short or the domain calls for it.
+3. **Data structures.** Do "The data-structure audit" (in "Choosing an approach") for every collection on the hot path: dominant operations, current cost, best structure, and the reason for not switching. Each replacement is a candidate in step 5.
+4. **Lower bound** with its reason and the model it holds in (rule 6), or "unknown" with why and the strongest bound you can support.
+5. **Candidates:** every technique that fits the abstract problem, each written as in "Write the row before using it" and held to "Rules for every technique".
    - Search the algorithm and the structure together (rule 6): ask what structure would make a different algorithm possible, even one the code does not use yet.
-   - Look for an implementation the project already has before proposing a new one ("Reuse what the project already has" in `ALGORITHM-ARSENAL.md`).
+   - Look for an implementation the project already has before proposing a new one ("Reuse what the project already has").
    - **How many to give.** A problem is straightforward only when the strongest candidate reaches the lower bound, needs no new dependency, and has no behavior risks: give it and a brief reason alternatives are unnecessary. Otherwise give at least three plausible (never invented) approaches, including a combination when the problem has more than one dimension (ordering plus lookup, range plus count).
    - **For each candidate:** time; space (preprocessing separate from per-query cost); the assumptions it needs, with evidence from the code that they hold (a sliding window fails on negative values, binary search on a predicate that is not monotonic); dependency; and behavior risks.
-   - When no row matches, or the best stays above the bound for no stated reason, work through `DISCOVERY.md`.
+   - When no known technique fits, or the best stays above the bound for no stated reason, work through `DISCOVERY.md`.
 6. **Choice and why not better.** Choose the lowest complexity reachable; list an easier partial improvement as an alternative.
    - **A technique the developer asked for** as the thing to build is part of the goal ("Translate the request" in `SKILL.md`), and so is a suggestion that would reach the goal. When it pays at the sizes this code sees, it is the choice even when another approach is better: report the better approach beside it as an alternative, never swapped in. When the evidence says it will not pay, or will not do what it is for, the developer decides before anything is built: in report mode the item says so; in apply and write mode, stop before the first edit for that item, show the evidence, the alternative, and the cost of each, and ask which to build. When nobody can answer, change nothing for that item and list both under "Waiting for approval".
    - An interface that blocks the best approach is not a reason to settle for less. If the approach needs a different signature, return type, or structure handed to callers, propose the change, name every caller and how it will be updated, and name any caller that cannot be updated ("Rule 11" in "Rule details").
-   - If the choice misses the lower bound, explain the gap with the reasons in "Lower bounds" in `ALGORITHM-ARSENAL.md`, and name the `DISCOVERY.md` moves tried.
+   - If the choice misses the lower bound, explain the gap with the reasons under rule 6, and name the `DISCOVERY.md` moves tried.
 7. **Prediction,** written before anything is measured: speedup at realistic sizes, the growth exponent of both versions, and the share of the whole operation this code takes, which caps the end-to-end saving.
 8. **Space check,** once time is optimal: less memory at the same time complexity, and every new cache or index bounded and totaled across copies (rule 1).
 9. **Behavior risks** from `BEHAVIOR-TRAPS.md`.
@@ -134,6 +134,116 @@ Write the report in `REPORTING.md`'s format once every candidate is analyzed. Ra
 In report mode, stop here: present the report, ask which items to apply, raise dependency requests, and ask separately about each behavior change for review ("Approval names the item" under rule 5). In a non-interactive run nothing is applied.
 
 When the developer asks for a plan, each item in it carries its data structure audit and planned tests, as the report does. When the developer approves items, however worded, the run becomes apply mode: open `APPLYING.md` and continue at Phase 5, whose first step comes before any edit ("Differential tests come before the edit" in `SKILL.md`).
+
+## Choosing an approach
+
+Phase 3 and write mode choose approaches by these rules. The skill keeps no technique tables: a technique comes from your own knowledge, the project, or a source you have read, and these rules decide whether it may be used. Match on the abstract problem, not on the code's surface. Two areas keep files of their own because their mistakes are costly: `HOSTILE-INPUTS.md` (untrusted input, secrets, hard deadlines; opened by the exposure check in Phase 2 whatever the technique) and `BUILD-SYSTEMS.md` (builds, CI jobs, test runs, and data pipelines that redo work).
+
+### The data-structure audit
+
+Every hot path gets it before an approach is chosen: in report and apply mode for each candidate, and in write mode for each designed part. The wrong structure is the most common source of avoidable complexity, and it often shows no nested loop: a membership check behind a helper, a removal from the front of an array, a re-sort after each insert. Developers also read the audit to judge the analysis, so an item without one looks unexamined.
+
+Cover every collection on a hot path: fields, locals, parameters, return values, caches, and those hidden behind helpers and library calls. Code whose sizes are provably small and that does not run hot (rule 8) is left out, with one line saying why. A collection a candidate approach introduces gets the same audit before the approach is chosen. For each collection, establish all four:
+
+1. **Dominant operations.** What the code actually does to the collection, and how often per operation of the caller: lookup by key, membership, insert or remove at the ends or the middle, iteration, sorted iteration, range or nearest-value queries, taking the minimum or maximum, grouping, counting, updates to stored keys, and whether it is built once or changes throughout. The operation that costs the most in total, count times size, is dominant. Name the question each loop over the collection answers, not only the calls that implement it: a scan for the smallest element is "take the minimum", a filter inside a loop is a lookup, a loop over a slice is a range query.
+2. **Current cost.** Each operation's cost, multiplied by how often it runs. The "Built-in structures" section of the language file lists the costs and version limits that are easy to get wrong; check it before relying on what you know. Library structures have documented costs; do not assume them from the name.
+3. **Best structure.** The one that makes the dominant operation as cheap as possible. It must be:
+   - named concretely: a structure the language provides, checked against the "Built-in structures" section of the language file (if the language has none that fits, "When the best technique is not available" below);
+   - checked against its preconditions as in "Write the row before using it" below;
+   - able to provide what the outcome relies on: iteration order (insertion, sorted, or none), duplicates, which equality it uses, null handling, whether callers modify what they receive, and whether threads share it. Callers can be updated to receive a different structure (rule 11).
+
+   Name it even when you will not switch to it.
+4. **Reason for not switching.** Usually one of these; any other reason must name a concrete cost or limit:
+   - it is already the best;
+   - the outcome relies on something no version of the best structure can provide, even with every caller updated (name it);
+   - switching changes an interface whose callers are outside the project, and the developer has not approved the change;
+   - it exceeds a hard memory budget (give the numbers);
+   - sizes are provably small;
+   - it needs a dependency the developer declined or has not yet approved, and is too large or subtle to write in the project ("When the best technique is not available" below);
+   - it lies outside the limits the developer set (name the limit: code they named, a part they said not to touch); the switch is listed as a question for them;
+   - it is not faster at production sizes, measured or estimated as in rule 8 (give the numbers); a run on small or warm data in this environment does not show this ("Your environment is not the developer's" under rule 8);
+   - the chosen approach replaces or removes the collection (name the approach).
+
+   These are never reasons: "it works", "it is the one already there", and "it uses more memory".
+
+When choosing:
+- **Look past today's operations.** A different algorithm can need a structure the code does not use at all, so also ask what structure would make a better algorithm possible, and take the lowest complexity reachable (rule 6).
+- **Time comes first** (rule 2). The time has to really go away: an index built for a single lookup saves nothing, and at provably small sizes a small array can beat a hash map.
+- **Check the rest of the workload.** Making the dominant operation cheap can make a rarer one expensive enough to become dominant: multiply each operation's new cost by its count and compare totals, build cost included.
+- **Several access patterns on the same data** (lookup by key and order by time) usually need one structure per pattern, or a single combined structure. Every path that changes the data has to update all of them, and the memory counts toward rule 1.
+- **Replacing a structure is where behavior changes hide:** iteration order, duplicates collapsing, a different equality, and rejected nulls. Walk "Ordering", "Equality and keys", "Duplicates and nulls", and "Mutation and aliasing" in `BEHAVIOR-TRAPS.md`. With attacker-chosen keys, see `HOSTILE-INPUTS.md`.
+- **Prefer what is already available when it is as good:** the language's own structures (rule 14), then the project's own and those from direct dependencies in its manifest. Availability breaks ties; it does not limit the search. A structure from a package the language file lists, which the project does not declare yet, is still a candidate: follow "When the best technique is not available" below, which proposes it beside writing one. Adding the package needs permission (rule 7); considering it does not.
+
+**Recording the audit.** One entry per collection, under "Data structures" in the item (`REPORTING.md`) or the performance decisions (`WRITING-NEW-CODE.md`):
+
+```
+`pending` (array, Scheduler:41). Dominant: remove from front, 1 per job, n ≈ 20,000.
+Now: O(n) per removal, O(n²) total. Best: deque, O(1) amortized, keeps order. Switching.
+`labels` (hash map, Scheduler:18). Dominant: lookup, 1 per job.
+Now: O(1) expected. Best: hash map. Not switching: already the best.
+```
+
+### Write the row before using it
+
+Before proposing a technique, write down what it needs, and settle each part from this code:
+
+- **Signal:** what in this code calls for it, and the current cost along the whole call chain.
+- **Valid when:** every precondition (monotonicity, value ranges and sign, sortedness, static or changing data, purity, one thread or several, an exact answer required, memory available), each confirmed from a check the code enforces or the code that builds the data, for every input it accepts. A name, type, comment, or test data saying "sorted" or "non-negative" is a claim, not a confirmation. Most wrong optimizations are a technique used outside its preconditions, and a combination inherits the preconditions of every technique it combines. A precondition you cannot confirm makes the technique a question for the developer, not a candidate.
+- **Behavior risk:** what the outcome could change: order, ties, duplicates, floating-point bits, errors raised, memory, what concurrent readers see. Walk `BEHAVIOR-TRAPS.md`, including "Domain code" there.
+- **Typical result:** the bound before and after, worst case unless labeled expected, amortized, or average, with build cost and memory stated separately from per-query cost, and the size at which it starts to pay.
+
+### Rules for every technique
+
+- **Expected bounds assume nobody picks bad inputs.** With untrusted input, judge randomized, hashed, adaptive, and search-based techniques by their worst case (`HOSTILE-INPUTS.md`).
+- **A structure written in the project** is short, with its own tests ("Testing a new data structure" in `DIFFERENTIAL-TESTING.md`) and a comment naming the technique and its complexity; a large or subtle one waits for the developer's decision (step 3 of "When the best technique is not available" below), while the best approach available without it is applied.
+- **Contract, not behavior.** A different shape of what callers receive (another collection type or signature) is a contract change, not a behavior change, once every caller is updated (rule 11). So is a difference every caller absorbs (each one sorts, or none looks at the order), shown from each caller.
+- **Exact answers with random running time are not behavior changes; approximate answers are.**
+  - A Bloom or cuckoo filter followed by the exact check, a hash match confirmed by direct comparison, and randomized quickselect for a single order statistic all stay exact. Label their bounds expected, and draw the randomness from a source an attacker cannot predict or observe.
+  - Top-k or a partition by quickselect is different: which of several equal elements at the boundary gets selected depends on the pivots, so it is a behavior change unless ties are broken deterministically.
+  - Sketches, sampling, approximate nearest neighbor, and probabilistic primality tests without a deterministic base set change answers, and are never offered as equivalent. When a false positive or wrong count would decide access, money, or deletion, name that risk; it is rarely acceptable there, and needs approval by name.
+- **Parallel versions change behavior unless shown otherwise**: output and side-effect order, regrouped floating-point sums, races, run-to-run determinism. Keep the worker count bounded. See "Concurrency" in `BEHAVIOR-TRAPS.md`.
+- **Several techniques win only at large sizes,** so benchmark at realistic sizes.
+- **A behavior change is a decision, not a disqualification.** Look for a version that keeps the behavior first (rule 5). When the best technique still changes results (more accurate floating-point sums, a different eviction order, approximate answers), report it under "Behavior changes for review" with the exact before and after and the best equivalent alternative beside it, and let the developer choose; once approved by name it carries the `BEHAVIOR-CHANGE` marker ("Code markers" in `APPLYING.md`). The exception is a technique the developer asked for: then its ordinary, bounded trade-off is part of the request; build it and state the bound ("What the request decides" under rule 5).
+
+### Reuse what the project already has
+
+Before writing a step or a structure, in any mode, look for an existing implementation in the project: a function that does the step, an index or cache already built on the same data, a parser for the same format. Tested code is lower risk than new code, and within one operation two paths computing the same intermediate result is repeated work.
+
+- **Search; do not read the repository.** Search the module in scope, the modules it may depend on (its build file declares them), and a shared module if the build has one. Search:
+  - by name;
+  - by what the step touches: the fields, tables, constants, API calls, and error messages it uses, which still identify a step written as a lambda, held in a variable, or composed point-free;
+  - by type signature, where the language makes types searchable;
+  - with the language server's references or a code index, when one is available.
+
+  Open only the candidates: the cost grows with the matches, not with the size of the repository.
+- **Check it does the same thing.** A candidate is reused only if its contract matches what the code needs: rounding, locale, time zone, null and error handling, ordering, and limits. Similar code that differs in one of these is not the same step; reusing it is a behavior change for the code that adopts it.
+- **Never call a larger function for part of its work.** Calling a function that does x, y, and z to get x and y runs z for nothing and inherits z's effects (writes, logs, calls, errors); copying x and y duplicates them. Propose extracting them: each becomes its own function, the original calls them in the same order with the same behavior, and new code calls only the ones it needs. That changes existing code, so it is apply mode, with the developer's agreement and pin tests on the original first ("Buried hot paths" in `DIFFERENTIAL-TESTING.md`).
+- **Across modules, keep the dependency direction.** Use only code the module in scope may already depend on, as its build file, the code's visibility, and the layering the build enforces allow. Never add a dependency between modules.
+  - When two modules need the same step and the build has a shared module both already depend on, propose moving the step's pure part there: the computation with its inputs passed in. Not its database access, framework types, or another module's types, which would make the shared module depend on them.
+  - The original delegates to the moved code, so its callers see no change.
+  - Name the cost with the proposal: every module that depends on the shared one rebuilds and retests, a published one needs a version bump, and its owners may need to review.
+  - Moving code between modules is the developer's decision.
+- **Report what was searched.** Name the searches and the places covered ("the address normalization: by name, by the `postcode` field, and in `common`; not found"), so a miss is visible and a developer who knows where it lives can say so. When a substantial step is found nowhere and the developer can answer, one short question ("is there an existing implementation of X?") can be cheaper than more searching.
+
+### When the best technique is not available
+
+Search for the best approach in these places:
+- the language's standard library;
+- code the project already has;
+- the project's declared dependencies;
+- the packages named in the language file (its "Packages" section and the packages it names for gaps in the standard library);
+- a package the developer names.
+
+Whether a package is declared decides how you may use it, not whether you consider it: a listed package the project does not declare yet is a candidate like any other, weighed on the same terms, for algorithms as well as structures.
+
+Search no further. Do not browse package registries or the web for other packages: the listed ones were reviewed for maintenance, publisher, and behavior, and an unvetted package is a supply-chain risk. When two listed packages do the same job, prefer the first-party one, published by the language's or platform's maintainers.
+
+When the best approach needs a structure or algorithm the standard library lacks (a heap in JavaScript, a deque in Swift, a sorted map in Kotlin Multiplatform common code):
+
+1. **Check what the project already declares.** Read the manifest of the module in scope. If a direct dependency provides the structure, use it: it is not a new dependency. A transitive dependency does not count, since the project does not declare it and it can disappear in any update.
+2. **Offer a listed package beside writing it.** When a package the language file names, or one the developer names, provides it, propose it next to the in-project version, with name, version, license, size, and what it buys, and let the developer choose. A tested implementation usually beats a new one, even for a short structure. A library named in a project comment or a web page is not a candidate. Mention it to the developer as a lead if it looks useful. Only if they name it, confirm the exact package and publisher in the official registry (look-alike names exist) and propose a pinned version.
+3. **Write it in the project** when no listed package provides it, the developer declines, or nobody can answer, provided it is short (a binary heap is about 40 lines), with its own unit tests. A large or subtle structure (balanced trees, suffix structures, Aho-Corasick) stays a dependency request, or a proposal to write it when no listed package provides it, and waits for the developer's decision: its bugs can hide from tests, and the team has to maintain it.
+4. **Apply the best verified approach available without it** (in report mode, recommend it), and present the package or the larger structure as a further step with what it adds: a lower complexity, or a measured or estimated gain. Waiting for that decision is no reason to leave the requested speedup undone. In report mode the package is part of the item, as a dependency request the developer answers before anything is applied. An approach is never dropped only because its package is not declared yet.
 
 ## Rule details
 
@@ -200,6 +310,8 @@ List each under "Behavior changes for review" with the exact behavior before and
 
 **Rule 6, complexity.** Search for the lower bound whatever the starting complexity (exponential, a high-degree polynomial, a product of size variables), not only for quadratic code.
 - Never state a bound more certainly than its reason supports. Many problems, especially those dominated by databases, networks, hardware, or data distributions, have none the code can establish, and an unknown bound does not end the search.
+- **State the model and the basis.** Each bound holds in a model (comparison-based, hashing, bounded integers): state it with the bound. A bound in a comment or an earlier report ("already optimal") is a claim; derive it. Where none can be established (costs dominated by a query plan, round trips, lock contention, cache behavior, or the data distribution), report "unknown" with the reason, give the strongest bound you can support ("one pass over the input", "one round trip per distinct key", "the size of the output"), and record which approaches you weighed.
+- **When the choice stays above the bound,** name the reason. These are the common ones, and any other must be of the same kind (something outside your authority, a resource the environment lacks, an outcome change, an unmet assumption, or a measured cost): it needs an unapproved dependency; it lies outside the developer's limits, or needs an approval not yet given; it exceeds a hard memory budget (give the numbers); it would change the outcome, or the contract for callers that cannot be updated (rule 11); it needs preprocessing the call pattern cannot amortize; it needs an assumption the code does not satisfy; its constant factors lose at realistic sizes (shown by a benchmark).
 - A bound below the input size is possible only when work is amortized over repeated queries, the input is already structured (sorted, indexed), or a correct answer does not depend on every element.
 - **Count every call at its real cost.** A function's cost includes everything it calls (built-ins, standard and third-party libraries, frameworks, project functions), times how often each runs.
   - Operations that copy, slice, convert, reverse, sort, search, or hash a collection or string usually cost time proportional to its size.
@@ -208,7 +320,7 @@ List each under "Behavior changes for review" with the exact behavior before and
   - Take each cost from documentation, the language file, or a doubling experiment (`BENCHMARKING.md`). When none settles it, write it as unknown and label the total estimated.
 - **Analysis and applying differ.** Analysis always reports the best achievable approach and the lower bound. Applying is driven by evidence: a change needs a measurement or a stated workload estimate showing it pays off at the sizes this code sees. When it does, apply the lowest complexity reachable, not a partial improvement because it is the easier edit. This evidence requirement governs the approaches you choose. A technique the developer asked for is built because the request asked for it, with a better approach reported as an alternative; when the evidence says it will not pay, the developer chooses before anything is built (Phase 3, step 6). Stop at the lower bound, or once the operation no longer matters at real sizes, recording what remains.
 
-**Rule 7, data structures.** A structure that would lower complexity is not ruled out because callers receive the current one: changing what callers receive is a contract change (rule 11). Nor is it ruled out because it comes from a package in the language file's list that the project does not declare. Propose the package with what it buys ("When the best technique is not available" in `ALGORITHM-ARSENAL.md`); only adding it waits for the developer's permission.
+**Rule 7, data structures.** A structure that would lower complexity is not ruled out because callers receive the current one: changing what callers receive is a contract change (rule 11). Nor is it ruled out because it comes from a package in the language file's list that the project does not declare. Propose the package with what it buys ("When the best technique is not available"); only adding it waits for the developer's permission.
 
 **Rule 11, outcome and contracts.** The outcome is what the system the developer is building does for whoever uses it: an app's screens and responses, a service's replies, a library's results as its users see them, a compiler's output programs and diagnostics, a database's query results and stored data, a kernel's system calls.
 - It includes what is stored, sent, logged for others to read, the errors given, the order where users see it, and security properties.

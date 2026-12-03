@@ -1,6 +1,6 @@
 # Discovering Better Algorithms
 
-`CORE-TECHNIQUES.md` and the files under `techniques/` hold known solutions. This file is for when none matches: a set of heuristics, each with a canonical example, drawn from how algorithm designers find better solutions (Bentley, Dijkstra, Tarjan, Knuth, Sedgewick, Pólya, and others). They are ways of looking at a problem, not a checklist, and the reason one fails usually points to the next.
+This file is for when no known technique fits: a set of heuristics, each with a canonical example, drawn from how algorithm designers find better solutions (Bentley, Dijkstra, Tarjan, Knuth, Sedgewick, Pólya, and others). They are ways of looking at a problem, not a checklist, and the reason one fails usually points to the next.
 
 **Contents:** When to use it · The loop · Consulting the literature · The moves · When a move stalls · Combining moves · Recording the result
 
@@ -73,7 +73,7 @@ Solve a simpler version (sorted input, k = 1, two dimensions instead of three, n
 
 Look for a known problem underneath: dependencies → topological sort; conflicts → bipartite check or graph coloring; assigning n workers to n jobs at minimum cost → the assignment problem (Hungarian algorithm, O(n³), instead of n! permutations); boolean constraints with two variables per clause → 2-SAT in linear time; "minimum capacity such that…" → binary search on a monotonic predicate.
 
-The reverse direction tells you when to stop. If a known hard problem (subset sum, 3SUM, element distinctness, satisfiability) reduces to yours, yours is at least as hard. Then look for the structure that makes your instances easy (small integer weights, bounded treewidth, few distinct values), or accept the bound and say so. "After NP-hardness" in `techniques/sequences-dp-search.md` orders the options; `techniques/optimization-and-scheduling.md` has the polynomial special cases and solvers.
+The reverse direction tells you when to stop. If a known hard problem (subset sum, 3SUM, element distinctness, satisfiability) reduces to yours, yours is at least as hard. Then look for the structure that makes your instances easy (small integer weights, bounded treewidth, few distinct values), or accept the bound and say so.
 
 ### 7. Pay later: amortize (Tarjan)
 
@@ -89,11 +89,11 @@ A random pivot makes selection O(n) expected whatever the input order, if the ad
 - Randomness that changes only running time gives an expected bound; state what it is over.
 - Randomness that can change the result (Monte Carlo, as opposed to Las Vegas, which is always right) makes the answer approximate. So it is a behavior change; where the answer decides access, money, or deletion, name that risk; it is rarely acceptable there, and needs approval by name.
 - Seed and reproducibility requirements still hold.
-- If whoever chooses the inputs sees outputs that depend on the random choices before choosing more, the expected bound may not hold ("Adaptive adversaries" in `techniques/hostile-inputs.md`).
+- If whoever chooses the inputs sees outputs that depend on the random choices before choosing more, the expected bound may not hold ("Adaptive adversaries" in `HOSTILE-INPUTS.md`).
 
 ### 9. Shorten the critical path (Leiserson)
 
-For parallel code the obstacle is usually the span, the longest chain of steps that must run in order, not the total work. Find that chain and break its dependencies: a running total looks sequential, yet a parallel prefix sum does the same O(n) work in O(log n) span. Definitions and bounds are under "Parallelism and vectorization" in `techniques/hardware-and-concurrency.md`.
+For parallel code the obstacle is usually the span, the longest chain of steps that must run in order, not the total work. Find that chain and break its dependencies: a running total looks sequential, yet a parallel prefix sum does the same O(n) work in O(log n) span.
 
 *Check:* make the sequential work optimal first; a parallel version of a worse algorithm loses at scale. Parallel prefix sums and reductions regroup operations: exact for integers without overflow, different for floating point.
 
@@ -210,7 +210,7 @@ The reason a move failed points to the next one:
 | The input order or a pairwise comparison is in the way | Move 4 (sort, index, events, complement), move 5 |
 | No structure is visible | Move 13 (compute small cases) |
 | A candidate greedy rule with no proof | Move 14; move 13 for a counterexample |
-| The problem looks NP-hard | Move 6 to confirm, then move 15 (small parameter), move 16 (relax and bound), and "After NP-hardness" in `techniques/sequences-dp-search.md` |
+| The problem looks NP-hard | Move 6 to confirm, then move 15 (small parameter), and move 16 (relax and bound) |
 | One constraint makes it hard, the rest is easy | Move 16 |
 | Unclear whether an answer or a bound is the best possible | Move 17 (dual), move 10 |
 | Nothing goes below n² | Move 10: check for a SETH or 3SUM reduction before searching further |

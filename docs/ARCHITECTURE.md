@@ -4,7 +4,7 @@ A map of the repository for contributors: what each part does, what loads when, 
 
 ## The skill
 
-`skills/algorithmic-intelligence/` is everything an installed user gets: Markdown instructions that a coding agent loads. The folder carries the skill's name, as the skill format requires. `SKILL.md` sits at its top, and every file it points to is under `references/` (per-language files in `references/languages/`, domain technique files in `references/techniques/`). The skill has no code. Its "runtime" is the agent reading the files, so the main engineering constraints are **what an agent loads, when, and how much it costs**, and **whether a coding-tier model can follow every instruction without guessing**. A new evaluation harness is being built from scratch ([EVAL-PLAN.md](EVAL-PLAN.md)).
+`skills/algorithmic-intelligence/` is everything an installed user gets: Markdown instructions that a coding agent loads. The folder carries the skill's name, as the skill format requires. `SKILL.md` sits at its top, and every file it points to is under `references/` (per-language files in `references/languages/`). The skill has no code. Its "runtime" is the agent reading the files, so the main engineering constraints are **what an agent loads, when, and how much it costs**, and **whether a coding-tier model can follow every instruction without guessing**. A new evaluation harness is being built from scratch ([EVAL-PLAN.md](EVAL-PLAN.md)).
 
 `docs/sources/` holds the sources behind each skill file's claims, at the file's path relative to `references/` (`docs/sources/languages/KOTLIN.md` for `skills/algorithmic-intelligence/references/languages/KOTLIN.md`). They are for contributors and reviewers checking a claim, are not installed, and the skill does not point to them, so they cost the agent nothing.
 
@@ -28,7 +28,7 @@ File names below other than `SKILL.md` are under `references/`.
         ┌────────────────┼────────────────────────────────┐
    report / apply mode                                write mode
         │                                                  │
-   WORKFLOW.md  (phases 1–4, "Rule details")       WRITING-NEW-CODE.md
+   WORKFLOW.md  (phases 1–4, choosing, rules)      WRITING-NEW-CODE.md
         ├── report and apply mode: REPORTING.md  (report, bug log, summary formats)
         └── apply mode also: APPLYING.md   (phases 5–6, apply results format, final summary, code markers)
 
@@ -41,16 +41,14 @@ File names below other than `SKILL.md` are under `references/`.
         DIFFERENTIAL-TESTING.md
 
    every mode, before choosing an approach:
-        DATA-STRUCTURES.md  (the audit of each hot-path collection)
+        "Choosing an approach" in WORKFLOW.md  (the data-structure audit, the checks
+        before using a technique, reuse, packages)
 
    when a step routes to them:
-        ALGORITHM-ARSENAL.md  (triage, lower bounds, routing by current complexity)
-          ├── CORE-TECHNIQUES.md   (one section at a time)
-          ├── ADVANCED-TECHNIQUES.md → techniques/<domain>.md  (only the routed domain)
-          └── DISCOVERY.md         (when no known technique fits)
-        BEHAVIOR-TRAPS.md  (walked for every candidate)
-          └── domain code: "Behavior traps" in the matching techniques/<domain>.md
-        techniques/hostile-inputs.md  (untrusted input, secrets, hard deadlines)
+        DISCOVERY.md  (when no known technique fits)
+        BEHAVIOR-TRAPS.md  (walked for every candidate; "Domain code" for domain traps)
+        HOSTILE-INPUTS.md  (untrusted input, secrets, hard deadlines)
+        BUILD-SYSTEMS.md  (builds, CI jobs, test runs, data pipelines)
         BENCHMARKING.md  (whenever something is measured: every apply item, write mode when needed)
 ```
 
@@ -68,16 +66,16 @@ Each concept has one home; other files point to it.
 | Asking instead of deciding for the developer | "Ask; do not decide for the developer" in `SKILL.md` | rules 4, 5, and 11 in "Rule details" in `WORKFLOW.md` |
 | Phases of report and apply mode | `WORKFLOW.md` (1–4), `APPLYING.md` (5–6) | — |
 | Reachability and entry points | `WORKFLOW.md`, Phase 2, step 2 | rule 8 |
-| Counting costs, lower bounds, routing | `ALGORITHM-ARSENAL.md` | rule 6 |
-| Reusing what the project already has (searching for existing steps, extracting instead of calling a larger function, moving shared steps to a shared module) | "Reuse what the project already has" in `ALGORITHM-ARSENAL.md` | "Look for the steps before writing them" in `WRITING-NEW-CODE.md`; Phases 2 and 3 in `WORKFLOW.md` |
+| Counting costs, lower bounds | rule 6 in "Rule details" in `WORKFLOW.md` | Phase 3 in `WORKFLOW.md` |
+| Reusing what the project already has (searching for existing steps, extracting instead of calling a larger function, moving shared steps to a shared module) | "Reuse what the project already has" in `WORKFLOW.md` | "Look for the steps before writing them" in `WRITING-NEW-CODE.md`; Phases 2 and 3 in `WORKFLOW.md` |
 | Pin tests, following existing tests, extracting buried hot paths, pinning assumptions | "Which tests to write" in `DIFFERENTIAL-TESTING.md` | Phase 3 in `WORKFLOW.md`; Phase 5 in `APPLYING.md` |
-| The data structure audit; the operation-mix table | `DATA-STRUCTURES.md` | rule 7; Phase 3 in `WORKFLOW.md`; the item formats in `REPORTING.md` |
+| The data structure audit | "The data-structure audit" in `WORKFLOW.md` | rule 7; Phase 3 in `WORKFLOW.md`; the item formats in `REPORTING.md` |
 | Differential tests before the first speed edit, however approval was worded | "Differential tests come before the edit" in `SKILL.md` | Phase 4 in `WORKFLOW.md`; Phase 5 in `APPLYING.md` |
-| Known techniques | `CORE-TECHNIQUES.md`, `techniques/*.md` | — |
+| Choosing techniques and packages | "Choosing an approach" in `WORKFLOW.md`; `HOSTILE-INPUTS.md` and `BUILD-SYSTEMS.md` for their areas | — |
 | Finding new algorithms | `DISCOVERY.md` | — |
 | Verification levels, check the check, calls to other systems | `DIFFERENTIAL-TESTING.md` | rule 3, rule 5 |
 | Measurement | `BENCHMARKING.md` | rule 8 |
-| Rewrites that change behavior | `BEHAVIOR-TRAPS.md`; domain traps in `techniques/<domain>.md` | — |
+| Rewrites that change behavior | `BEHAVIOR-TRAPS.md`; domain traps in "Domain code" there | — |
 | Report, bug log, and summary formats | `REPORTING.md` | — |
 | Apply results format, apply mode's final summary, `NEEDS-TESTING` and `BEHAVIOR-CHANGE` markers | `APPLYING.md` | — |
 | Translating the request (goal, symptom to code, sizes from facts, business constraints, problem underneath) | `SKILL.md` | "Request as understood" in each mode's output (`REPORTING.md`, `APPLYING.md`, `WRITING-NEW-CODE.md`) |

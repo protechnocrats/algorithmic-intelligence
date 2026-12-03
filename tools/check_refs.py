@@ -9,7 +9,7 @@ skills/algorithmic-intelligence/ and the tracked docs (README, CONTRIBUTING, REL
 SECURITY, docs/, .github/), this checks that:
 
 - Markdown links to local files resolve (relative to the file, with an optional #fragment).
-- Backticked Markdown file names (`WORKFLOW.md`, `techniques/x.md`, `skills/.../SKILL.md`; bare names
+- Backticked Markdown file names (`WORKFLOW.md`, `languages/x.md`, `skills/.../SKILL.md`; bare names
   resolve beside the file, in the skill folder, or in its references/ folder) and
   backticked repository paths (skills/, plugin/, docs/, tools/, tests/, .github/) exist. Names the
   skill writes into a user's project (reports, saved profiles) and placeholders are exempt.

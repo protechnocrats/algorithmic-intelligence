@@ -79,7 +79,7 @@ Compact:
 
 - **Where:** `path/to/File.kt:123` — `functionName`; reached from <entry point, how often>.
 - **Contract:** What it returns and changes.
-- **Data structures:** The audit of each hot-path collection, as in "Recording the audit" in `DATA-STRUCTURES.md`; "none involved" if no collection is.
+- **Data structures:** The audit of each hot-path collection, as in "Recording the audit" in `WORKFLOW.md`; "none involved" if no collection is.
 - **Now → recommended:** O(...) → O(...) [case], at the lower bound because ...; or "not worth changing", with the size bound and why the path is cold.
 - **Contract changes:** none, or each interface the item changes (before → after), the callers it will update, and any caller outside the project.
 - **Evidence and verification:** Bottleneck evidence (profile, measurement, estimate); predicted speedup at realistic n and share of the whole operation; planned tests (entry-point pins; seeded comparison with its reference, what is compared, and inputs; assumptions pinned; planted difference) and verification level. For a "not worth changing" item, one line saying why replaces the audit and the planned tests.
@@ -94,7 +94,7 @@ Full:
 - **Where:** `path/to/File.kt:123` — `functionName`. Reached from <entry point> <how often>. Callers, thread, input sizes (typical and maximum, with source, and any source that disagrees).
 - **Contract:** Requires; returns (order, ties, duplicates); changes, throws, calls. Mark what is inferred.
 - **Cost now:** Time O(...) [worst | average | expected | amortized], space O(...), in named variables, total along the call chain. The calls behind the dominant term, each with cost and source. Bottleneck: CPU | memory | I/O | network | lock | queue, with evidence (profile, trace, query plan, benchmark, developer report, or static estimate only).
-- **Data structures:** The audit of each hot-path collection, as in "Recording the audit" in `DATA-STRUCTURES.md`; "none involved" if no collection is.
+- **Data structures:** The audit of each hot-path collection, as in "Recording the audit" in `WORKFLOW.md`; "none involved" if no collection is.
 - **Lower bound:** Ω(...) because ...; basis: proven | conditional (assumption) | conjectured | workload-dependent | unknown (why, and the strongest supportable bound).
 - **Candidates:** One line each: approach — time (preprocessing and per query), space; found by (table row, `DISCOVERY.md` move, or source); provenance (established with name and reference, experimental with publication, or derived with correctness argument); citation checked or not; "chosen" or why it lost. Also candidates dropped, and why.
 - **Recommended:** Approach, time [case], space. Kind of win: asymptotic | constant-factor | work avoided (the last two are not complexity reductions). Why not better: at the bound, or what blocks the gap.

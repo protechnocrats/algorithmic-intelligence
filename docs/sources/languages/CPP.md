@@ -46,7 +46,7 @@ Where each claim in that file comes from, for maintainers and reviewers. Not par
 - `istream >>` failure and overflow storing the extreme value (C++11, LWG 696 and [facet.num.get.virtuals]).
 - `operator[]` unchecked and `at()` throwing `out_of_range`: [sequence.reqmts] (optional operations table). Hardening modes: gcc.gnu.org/onlinedocs/libstdc++/manual/using_macros.html (`_GLIBCXX_ASSERTIONS`) and libcxx.llvm.org/Hardening.html.
 - `std::hash` not required to be randomized (only within one execution): [unord.hash]. Identity hashing of integers and unseeded string hashing are implementation behavior: libstdc++ `bits/functional_hash.h`, libc++ `__functional/hash.h`.
-- `std::regex` ECMAScript grammar with backtracking semantics: [re.grammar]; exponential cases are a property of backtracking matchers (see `docs/sources/techniques/strings-and-text.md`); stack overflow on long input in libstdc++: GCC bug 86164 (gcc.gnu.org/bugzilla/show_bug.cgi?id=86164), open as of 2026-12. RE2: github.com/google/re2.
+- `std::regex` ECMAScript grammar with backtracking semantics: [re.grammar]; exponential cases are a property of backtracking matchers (see `docs/sources/HOSTILE-INPUTS.md`); stack overflow on long input in libstdc++: GCC bug 86164 (gcc.gnu.org/bugzilla/show_bug.cgi?id=86164), open as of 2026-12. RE2: github.com/google/re2.
 - Signed integers as two's complement (C++20, P1236R1) with overflow still undefined: [basic.fundamental], [expr.pre] paragraph 4.
 
 ## Bit manipulation

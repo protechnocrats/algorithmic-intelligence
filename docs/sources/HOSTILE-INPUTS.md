@@ -1,4 +1,4 @@
-# Sources for `skills/algorithmic-intelligence/references/techniques/hostile-inputs.md`
+# Sources for `skills/algorithmic-intelligence/references/HOSTILE-INPUTS.md`
 
 Where each claim in that file comes from, for maintainers and reviewers. Not part of the installed skill.
 
@@ -27,3 +27,4 @@ Cryptography performance:
 - Konstantinos Chalkias, François Garillot, and Valeria Nikolaenko, "Taming the Many EdDSAs," Security Standardisation Research (SSR) 2020, IACR ePrint 2020/1244: batch and single Ed25519 verification disagree on some signatures, and libraries differ; Zcash Improvement Proposal 215, "Explicitly Defining and Modifying Ed25519 Validation Rules" (zips.z.cash/zip-0215): validation rules under which batch and single verification agree.
 - OWASP Password Storage Cheat Sheet (cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html): current work-factor guidance for Argon2id, scrypt, bcrypt, and PBKDF2, and upgrading hashes at the next login; RFC 9106, "Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications"; NIST SP 800-132, "Recommendation for Password-Based Key Derivation" (iteration count as the cost to an attacker); NIST SP 800-63B, section 5.1.1.2 (memorized secret verifiers, salted with a costly key-derivation function).
 - Niels Ferguson, Bruce Schneier, and Tadayoshi Kohno, *Cryptography Engineering* (2010): verify authentication before decrypting or acting on data, and use established primitives and constructions rather than designing new ones; RFC 2104, "HMAC," section 1 (the HMAC construction instead of a bare keyed hash, whose weaknesses such as length extension it avoids); NIST SP 800-38D, appendix C (minimum tag lengths for GCM).
+- Russ Cox, "Regular Expression Matching Can Be Simple And Fast" (2007), swtch.com/~rsc/regexp/regexp1.html: backtracking engines are exponential on nested quantifiers; Thompson NFA simulation is linear in the text (the backtracking-regex row).

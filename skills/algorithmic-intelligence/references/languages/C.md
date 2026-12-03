@@ -11,26 +11,13 @@ Record the C standard (`-std=c99`, `c11`, `c17`, `c23`), the compiler and versio
 | Fixed array | `T a[n]`, `malloc(n * sizeof(T))` | index O(1) | No bounds checking; `n * sizeof(T)` can overflow to a small size, so check `n <= SIZE_MAX / sizeof(T)` or use `calloc` |
 | Growable array | `realloc` with geometric growth | append amortized O(1) | Fixed-amount growth is O(n²) total; check that doubling cannot overflow, and keep the old pointer until `realloc` succeeds |
 | Sorting | `qsort` | O(n log n) average; stability and worst case unspecified by the standard | glibc's is a merge sort, stable when it can allocate memory, and has changed between releases; other C libraries' are not stable |
-| Binary search | `bsearch` | O(log n) | Returns any matching element among duplicates, or `NULL` |
-| Strings | `<string.h>` | `strlen` is O(n); `strcat` is O(destination + source) | Null-terminated; length is not stored |
-| Memory moves | `memmove`, `memcpy`, `memset` | O(n), highly optimized | `memcpy` requires non-overlapping regions |
 
-**Not in the standard library: hash maps, hash sets, balanced trees, heaps, queues, deques, bitsets, tries.** First use what the project already has (its own containers, or APR, klib, uthash, stb_ds if a direct dependency). Otherwise follow "When the best technique is not available" in `ALGORITHM-ARSENAL.md`: write a small in-project implementation with its own tests (growable array, open-addressing hash table, see "Hash table design" in `techniques/specialized-structures.md`, binary heap, ring buffer, bitset over `uint64_t`). It needs no permission, so the work does not wait on a choice. The libraries named above are this file's list: when one the project does not declare yet would beat the in-project version, propose it beside that version with what it buys, since a new one, including a copied single-header one, is a dependency and needs permission to be added (rule 7). Consider no other library unless the developer names it.
+**Not in the standard library: hash maps, hash sets, balanced trees, heaps, queues, deques, bitsets, tries.** First use what the project already has (its own containers, or APR, klib, uthash, stb_ds if a direct dependency). Otherwise follow "When the best technique is not available" in `WORKFLOW.md`: write a small in-project implementation with its own tests (growable array, open-addressing hash table, keyed as in `HOSTILE-INPUTS.md` when keys are untrusted, binary heap, ring buffer, bitset over `uint64_t`). It needs no permission, so the work does not wait on a choice. The libraries named above are this file's list: when one the project does not declare yet would beat the in-project version, propose it beside that version with what it buys, since a new one, including a copied single-header one, is a dependency and needs permission to be added (rule 7). Consider no other library unless the developer names it.
 
 ## Hidden costs
 
-| Pattern | Cost | Fix |
-|---|---|---|
-| `for (i = 0; i < strlen(s); i++)` | O(n²) | Compute the length once, if the loop does not change `s` |
-| `strcat(buf, piece)` in a loop | Rescans `buf`: O(n²) | Track the end pointer or length |
-| `realloc(p, size + 1)`, or constant growth per append | O(n²) copying | Multiply capacity by 1.5 or 2 |
-| Removing from the front with `memmove` | O(n) per removal | Head index or ring buffer |
-| Linear search inside another loop | O(n·m) | Sort plus `bsearch`, or an in-project hash table |
-| `malloc`/`free` per element in hot loops | Allocator overhead, fragmentation | Preallocate, arena or pool, or elements in an array |
-| Linked lists in hot paths | A cache miss per node | Arrays or index-based links |
-| `sprintf`/`snprintf`/`printf` in hot loops | Format parsing and locking | Direct conversion, buffered output. A bounded call (`snprintf`, a length-checked copy) stays bounded: trading it for `sprintf` or `strcpy` is a buffer overflow |
-| A `qsort` comparator that parses, or calls `strlen` or `strtol` | Runs inside every comparison | Sort an array of structs holding the computed key and a pointer to the element; `qsort`'s tie order stays unspecified |
-| `qsort` on small or hot inputs | Indirect comparator calls | Specialized sort only if a benchmark shows it matters |
+- **`sprintf`/`snprintf`/`printf` in hot loops** pay for format parsing and locking; use direct conversion and buffered output. A bounded call (`snprintf`, a length-checked copy) stays bounded: trading it for `sprintf` or `strcpy` is a buffer overflow.
+- **A `qsort` comparator that parses, or calls `strlen` or `strtol`,** runs inside every comparison. Sort an array of structs holding the computed key and a pointer to the element; `qsort`'s tie order stays unspecified.
 
 ### Input handling and security
 
@@ -44,11 +31,9 @@ Record the C standard (`-std=c99`, `c11`, `c17`, `c23`), the compiler and versio
 
 | Operation | C |
 |---|---|
-| And, or, xor, not, shifts | `&`, `\|`, `^`, `~`, `<<`, `>>` |
 | Popcount, trailing / leading zeros (C23) | `<stdbit.h>`: `stdc_count_ones`, `stdc_trailing_zeros`, `stdc_leading_zeros` |
 | Same (GCC, Clang) | `__builtin_popcount(ll)`, `__builtin_ctz(ll)`, `__builtin_clz(ll)` |
 | Same (MSVC) | `__popcnt` (emits the POPCNT instruction without checking the CPU supports it: guard with a CPU-feature check unless the build's `/arch` guarantees it), `_BitScanForward`, `_BitScanReverse` |
-| Fixed-width types | `<stdint.h>`: `uint32_t`, `uint64_t` |
 
 Use unsigned types. Shifting by at least the type width is undefined; so are left-shifting a negative value and a signed left shift that overflows. Right-shifting a negative value is implementation-defined. `__builtin_ctz(0)` and `__builtin_clz(0)` are undefined.
 
@@ -56,8 +41,7 @@ Use unsigned types. Shifting by at least the type width is undefined; so are lef
 
 - **Undefined behavior.** Signed overflow, out-of-bounds access, use after free, uninitialized reads, strict-aliasing violations, and invalid shifts are not slow paths but UB: the compiler assumes they never happen, so code relying on them behaves differently at different optimization levels.
 - **`qsort` stability.** Code may depend on glibc's stable-in-practice order without knowing it; a hand-written unstable sort changes the order of equal elements there. Comparators written as `return a - b;` overflow; keep the original comparator's exact behavior.
-- **`bsearch` returns any match**, where a linear search returned the first.
-- **Unsigned wraparound.** `for (size_t i = n - 1; i >= 0; i--)` never ends; reversing loop direction with unsigned indices is a common bug.
+- **`bsearch` returns any match** among duplicates (or `NULL`), where a linear search returned the first.
 - **Integer promotions.** `(uint8_t)x << 24` promotes to `int` and is undefined for `x >= 0x80`; changing operand widths changes results.
 - **`memcmp` and byte hashing of structs** include uninitialized padding and compare float bit patterns (`-0.0` differs from `0.0`, NaN equals itself). They are not a faster field-by-field `==`.
 - **Word-at-a-time reads** through a cast `char*` violate aliasing and alignment; `memcpy` into the wider type, and account for endianness.
